@@ -21,7 +21,7 @@ text and removal of pending ink have been saved together successfully.
 - [x] 4. Offline recognition: explicit model download, availability/status, serialized
       recognition, stable insertion destinations, preserve new strokes during requests.
 - [x] 5. Prototype library, sections, Write/Mix/Read, editable text, manual recognition, settings.
-- [ ] 6. Meaningful automated checks, debug APK, install instructions and device checklist.
+- [x] 6. Meaningful automated checks, debug APK, install instructions and device checklist.
 
 ## Acceptance checks
 
@@ -54,16 +54,24 @@ Do not push, publish, overwrite Windows documents, or claim feature parity early
 - Background snapshots commit all library state as one flushed atomic replacement.
   Asynchronous recognition batches same-destination groups, retains failures, rejects
   changed input, moves anchors with typing, and never removes later handwriting.
-- Build-Android.ps1 -Verify passed: APK build, all 20 JVM/Robolectric checks and
+- Build-Android.ps1 -Verify passed: APK build, all 26 JVM/Robolectric checks and
   Android lint (0 errors; 3 notices about newer optional Android test-library versions).
-- Three actual Android API 33 emulator tests passed: real SDK startup, editable UI and
+- Five actual Android API 33 emulator tests passed: real SDK startup, editable UI and
   Activity recreation, partial live-stroke recovery, atomic disk reload, model download,
-  and native recognition of synthetic printed ink. A separate native recognition test
+  native recognition of synthetic printed ink, full backup/import and rejection of
+  an invalid import, and final visible pane/control bounds with the keyboard open
+  in portrait and landscape. A separate native recognition test
   passed with Android reporting "Active default network: none". This is actual Android
   testing, not physical Samsung testing.
 - Inspected .test-output/android/mix-landscape.png, captured from the actual emulator.
-  The basic landscape layout is readable and unclipped. Controls are still plain
-  platform buttons; portrait and keyboard layout need further review.
+  Also inspected mix-landscape-keyboard.png and mix-portrait-keyboard.png. A native
+  visible-bounds check caught clipping that measured-height-only checks missed;
+  Workspace now measures both panes in one pass and the final views are unclipped.
+  The toolbar uses warm colors and highlights the selected mode. Write hides the keyboard.
+- Full library backup and additive backup import use Android's document picker.
+  Plain UTF-8 text imports become new books. Original books and current selection
+  are preserved, imported book/section IDs are renewed, and malformed backups are
+  rejected before any library mutation. Transfer work survives Activity recreation.
 - Automatic visual fades and automatic recognition now wait for durable save success.
   A save failure keeps current waiting ink visible and exposes a retry action.
 - A desktop-JVM-only ML Kit VerifyError prevents directly initializing the optimized
@@ -71,19 +79,25 @@ Do not push, publish, overwrite Windows documents, or claim feature parity early
   checked by DeviceSmokeTest on the emulator. Do not add a redundant MlKit.initialize
   call: the manifest provider already initializes it and a second call fails.
 
-## Next work
+## Prototype handoff
 
-1. Add full-library backup/import via Android document picker and plain-text import
-   from Windows exports. Current text share exports only a section, not pending ink.
-2. Improve tablet layouts in both orientations, keyboard insets, section reordering,
-   date annotations and shared undo/redo. Current dates are a section summary and
+The planned installable prototype milestone is complete. See ANDROID_HANDOFF.md
+and release/InvisibleInk-Android-v0.1.0/InvisibleInk.apk. Stop the overnight
+automation under its early-completion condition. This does not claim Windows feature
+parity or successful physical Samsung/Staedtler testing.
+
+## Optional follow-up work toward Windows feature parity
+
+1. Add section reordering, margin date annotations and shared undo/redo.
+   Current dates are a section summary and
    Undo ink only removes unrecognized strokes.
-3. Review runtime save/recognition races and extreme rapid input. At most six group
+2. Review extreme rapid input. At most six group
    rasters are retained; an oldest visual fade may end early at extreme input rates,
    with its original points still preserved. Recovery groups use one combined raster.
-4. Publish nothing. Keep automation active while material prototype work remains,
-   and provide a handoff by the overnight cutoff. Physical pen/accuracy checks are
-   explicitly outstanding regardless of emulator test results.
+3. Add paper/font settings, a movable Mix divider, and optional migration of Windows
+   metadata and unfinished Windows ink. Current Windows import is plain text.
+4. Physical pen/accuracy checks are explicitly outstanding regardless of emulator
+   test results. Publish nothing without a separate user request.
 
 ## Emulator notes
 

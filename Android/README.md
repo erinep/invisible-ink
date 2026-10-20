@@ -47,11 +47,26 @@ The book menu renames books and sections, moves a section to trash, restores it,
 and exports the current section's text using Android's share chooser. `Undo ink`
 removes the last unrecognized stroke; a pen eraser tap invokes the same action.
 
+`Backup and import` is available in the library and book menu. Save a full library
+backup using Android's file picker; the JSON includes text, pending handwriting,
+pressure, dates, settings and trash. Importing a backup adds independent copies as
+new books and keeps your existing library and current selection. Importing the
+same backup twice creates two copies. An invalid backup leaves the library intact.
+Files are read and written in the background, with progress and errors in the status
+line. Use the file picker to choose local tablet storage or another installed provider.
+
+To bring writing over from Windows, copy a section's UTF-8 `writing.txt` file to the
+tablet, then choose `Import text file as a new book`. Unicode and deliberate paragraph
+breaks are preserved. Plain-text imports receive an import date; Windows metadata
+and unfinished Windows ink are not included. Full Android backups preserve the
+metadata and pending ink for Android writing. Import files currently have a 32 MB limit.
+
 Current verification: APK build and Android lint passed (0 errors), along with
-20 JVM/Robolectric tests and 3 native Android emulator tests. Recognition of the
+26 JVM/Robolectric tests and 5 native Android emulator tests. Recognition of the
 synthetic printed-ink sample also passed with no active network. A landscape
-screenshot was inspected. Physical Tab S7+ checks and portrait/keyboard review
-remain outstanding.
+screenshot and keyboard screenshots in both orientations were inspected. Visible
+pane and toolbar bounds were checked after the keyboard animation. Physical Tab S7+
+checks remain outstanding.
 
 ## Recovery and limits
 
@@ -63,7 +78,7 @@ ink are committed together. Failed or empty recognition leaves pending ink intac
 A damaged committed file is reported and preserved rather than silently replaced.
 
 This is not Windows feature parity yet. Shared text/ink undo-redo, section reorder,
-full library backup/import, Windows document import, margin date annotations,
+Windows ink/metadata migration, margin date annotations,
 paper/font options and a polished tablet layout remain follow-up work. Visible
 fading previews use bounded raster layers; at extreme input rates an oldest visual
 fade can end early, while its original points remain available for recognition.

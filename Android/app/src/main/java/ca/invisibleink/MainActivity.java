@@ -36,13 +36,15 @@ public final class MainActivity extends Activity {
     private InkView ink;
     private CursorEditor editor;
     private TextView status, heading, dates;
-    private LinearLayout root, writingArea;
+    private LinearLayout root;
+    private Workspace writingArea;
     private String mode = "Write";
     private boolean libraryScreen = true, updating;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long lastStroke;
     private int capturedAnchor;
     private long capturedStart;
+    private final java.util.Map<String, Button> modeButtons = new java.util.HashMap<>();
     private final Runnable autosave = () -> app.save();
     private final Runnable autoRecognize = this::tryAutoRecognition;
     private void tryAutoRecognition() {
@@ -56,6 +58,8 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state); app = (InkApplication)getApplication();
+        getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         if (state != null) { mode = state.getString("mode", "Write"); libraryScreen = state.getBoolean("library", true); }
         if (app.loadError != null) {
             TextView error = label(app.loadError, 20); error.setPadding(dp(24), dp(24), dp(24), dp(24));
@@ -71,6 +75,12 @@ public final class MainActivity extends Activity {
     }
     private Button button(String text, Runnable action) {
         Button button = new Button(this); button.setText(text); button.setAllCaps(false);
+        button.setBackgroundTintList(new android.content.res.ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_selected}, new int[]{}},
+                new int[]{Color.rgb(97, 77, 61), Color.rgb(231, 218, 195)}));
+        button.setTextColor(new android.content.res.ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_selected}, new int[]{}},
+                new int[]{Color.rgb(255, 249, 233), Color.rgb(57, 46, 37)}));
         button.setMinHeight(dp(48)); button.setOnClickListener(v -> action.run()); return button;
     }
     private LinearLayout row() {
@@ -84,12 +94,15 @@ public final class MainActivity extends Activity {
     private void base() {
         if (ink != null) { ink.finishPartial(); ink.seal(); }
         handler.removeCallbacks(autoRecognize);
+        modeButtons.clear();
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(246, 238, 220)); root.setPadding(dp(12), dp(8), dp(12), dp(8));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 v.setPadding(dp(12) + bars.left, dp(8) + bars.top, dp(12) + bars.right, dp(8) + bars.bottom);
+                return WindowInsets.CONSUMED;
             }
             return insets;
         });
@@ -109,6 +122,7 @@ public final class MainActivity extends Activity {
             Notebook.Book added = new Notebook.Book(); added.title = value; added.selected();
             app.library.books.add(added); app.library.selectedBook = added.id; app.save(); showBook();
         })));
+        root.addView(button("Backup and import", this::transferMenu));
         status = label("", 14); root.addView(status); refresh();
     }
     private void showBook() {
@@ -123,7 +137,7 @@ public final class MainActivity extends Activity {
         }));
         scrollRow(root, navigation);
         heading = label("", 20); root.addView(heading);
-        writingArea = new LinearLayout(this); writingArea.setOrientation(LinearLayout.VERTICAL);
+        writingArea = new Workspace();
         root.addView(writingArea, new LinearLayout.LayoutParams(-1, 0, 1));
         dates = label("", 12); dates.setPadding(dp(12), 0, dp(12), 0);
         writingArea.addView(dates);
@@ -146,8 +160,8 @@ public final class MainActivity extends Activity {
             }
             @Override public void afterTextChanged(Editable s) { }
         });
-        writingArea.addView(editor, new LinearLayout.LayoutParams(-1, 0, 1));
-        ink = new InkView(this); writingArea.addView(ink, new LinearLayout.LayoutParams(-1, 0, 1));
+        writingArea.addView(editor);
+        ink = new InkView(this); writingArea.addView(ink);
         ink.bind(section, new InkView.Listener() {
             public String begin() {
                 handler.removeCallbacks(autoRecognize);
@@ -173,8 +187,10 @@ public final class MainActivity extends Activity {
         });
         ink.timing(book.idleMillis, book.fadeMillis, book.manual);
         LinearLayout controls = row();
-        for (String name : new String[]{"Write", "Mix", "Read"})
-            controls.addView(button(name, () -> { mode = name; applyMode(); }));
+        for (String name : new String[]{"Write", "Mix", "Read"}) {
+            Button choice = button(name, () -> { mode = name; applyMode(); });
+            modeButtons.put(name, choice); controls.addView(choice);
+        }
         controls.addView(button("Save ink", () -> recognize(true)));
         controls.addView(button("Paragraph", () -> {
             int at = Math.max(0, editor.getSelectionStart());
@@ -188,11 +204,17 @@ public final class MainActivity extends Activity {
     }
     private void applyMode() {
         if (ink == null) return;
+        for (java.util.Map.Entry<String, Button> choice : modeButtons.entrySet())
+            choice.getValue().setSelected(choice.getKey().equals(mode));
         ink.finishPartial(); ink.seal();
         editor.setVisibility(mode.equals("Write") ? View.GONE : View.VISIBLE);
         dates.setVisibility(mode.equals("Write") ? View.GONE : View.VISIBLE);
         ink.setVisibility(mode.equals("Read") ? View.GONE : View.VISIBLE);
-        ((LinearLayout.LayoutParams)editor.getLayoutParams()).weight = mode.equals("Mix") ? 2 : 1;
+        if (mode.equals("Write")) {
+            editor.clearFocus();
+            ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+                    .hideSoftInputFromWindow(editor.getWindowToken(), 0);
+        }
         writingArea.requestLayout();
     }
     private void refresh() {
@@ -201,6 +223,7 @@ public final class MainActivity extends Activity {
         String pending = section != null && !libraryScreen ? getResources().getQuantityString(
                 R.plurals.pending_status, section.pending.size(), section.pending.size()) : "";
         status.setText(getString(R.string.desk_status, saving, app.recognitionStatus, pending));
+        if (!app.transferStatus.isEmpty()) status.append("\n" + app.transferStatus);
         if (libraryScreen || editor == null) return;
         heading.setText(section.title.isEmpty() ? "Untitled section" : section.title);
         if (!editor.getText().toString().equals(section.text)) {
@@ -255,7 +278,7 @@ public final class MainActivity extends Activity {
     }
     private void bookMenu() {
         new AlertDialog.Builder(this).setTitle(book.title)
-                .setItems(new String[]{"Rename book", "Title this section", "Move section to trash", "Restore section", "Export section text"}, (d, i) -> {
+                .setItems(new String[]{"Rename book", "Title this section", "Move section to trash", "Restore section", "Export section text", "Backup and import"}, (d, i) -> {
                     if (i == 0) prompt("Book name", book.title, value -> { book.title = value; app.save(); showBook(); });
                     if (i == 1) prompt("Section title", section.title, value -> { section.title = value; app.save(); refresh(); });
                     if (i == 2) {
@@ -267,7 +290,29 @@ public final class MainActivity extends Activity {
                                 .putExtra(Intent.EXTRA_SUBJECT, section.title).putExtra(Intent.EXTRA_TEXT, section.text);
                         startActivity(Intent.createChooser(intent, "Export section text"));
                     }
+                    if (i == 5) transferMenu();
                 }).show();
+    }
+    private void transferMenu() {
+        if (app.transferring) return;
+        new AlertDialog.Builder(this).setTitle("Backup and import")
+                .setItems(new String[]{"Save full library backup", "Import library backup as new books", "Import text file as a new book"}, (dialog, item) -> {
+                    saveNow();
+                    Intent intent = new Intent(item == 0 ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT)
+                            .addCategory(Intent.CATEGORY_OPENABLE).setType(item == 2 ? "text/*" : "application/json");
+                    if (item == 0) intent.putExtra(Intent.EXTRA_TITLE, "InvisibleInk-library.json");
+                    startActivityForResult(intent, 700 + item);
+                }).setNegativeButton("Cancel", null).show();
+    }
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request == 700) app.exportLibrary(data.getData());
+        if (request == 701 || request == 702) app.importDocument(data.getData(), request == 702, () -> {
+            if (!isDestroyed()) {
+                if (libraryScreen) showLibrary(); else refresh();
+            }
+        });
     }
     private void restoreSection() {
         List<Notebook.Section> trashed = new ArrayList<>(); List<String> names = new ArrayList<>();
@@ -322,6 +367,29 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null); app.listener = null; super.onDestroy();
+    }
+    /** Measure both panes in one pass, including during IME animation and rotation. */
+    private final class Workspace extends android.view.ViewGroup {
+        Workspace() { super(MainActivity.this); }
+        @Override protected LayoutParams generateDefaultLayoutParams() { return new LayoutParams(-1, -1); }
+        @Override protected void onMeasure(int widthSpec, int heightSpec) {
+            int width = MeasureSpec.getSize(widthSpec), height = MeasureSpec.getSize(heightSpec);
+            int exactWidth = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY);
+            dates.measure(exactWidth, MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
+            int caption = dates.getVisibility() == GONE ? 0 : dates.getMeasuredHeight();
+            int available = Math.max(0, height - caption);
+            int prose = mode.equals("Write") ? 0 : mode.equals("Mix") ? available * 2 / 3 : available;
+            editor.measure(exactWidth, MeasureSpec.makeMeasureSpec(prose, MeasureSpec.EXACTLY));
+            ink.measure(exactWidth, MeasureSpec.makeMeasureSpec(available - prose, MeasureSpec.EXACTLY));
+            setMeasuredDimension(width, height);
+        }
+        @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            int y = dates.getVisibility() == GONE ? 0 : dates.getMeasuredHeight();
+            dates.layout(0, 0, getMeasuredWidth(), y);
+            editor.layout(0, y, getMeasuredWidth(), y + editor.getMeasuredHeight());
+            y += editor.getMeasuredHeight();
+            ink.layout(0, y, getMeasuredWidth(), y + ink.getMeasuredHeight());
+        }
     }
     // This Activity uses the platform Material theme, not AppCompat's tinting delegates.
     @android.annotation.SuppressLint("AppCompatCustomView")

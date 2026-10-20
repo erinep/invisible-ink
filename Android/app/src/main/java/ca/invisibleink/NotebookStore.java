@@ -71,27 +71,36 @@ public final class NotebookStore {
         if (root.getInt("version") != 1) throw new JSONException("Unsupported library version");
         Notebook result = new Notebook(); result.selectedBook = root.getString("selectedBook");
         JSONArray books = root.getJSONArray("books");
+        java.util.Set<String> bookIds = new java.util.HashSet<>();
         for (int bi = 0; bi < books.length(); bi++) {
             JSONObject b = books.getJSONObject(bi); Notebook.Book book = new Notebook.Book();
             book.id = b.getString("id"); book.title = b.getString("title");
+            if (book.id.isEmpty() || !bookIds.add(book.id)) throw new JSONException("Duplicate or empty book ID");
             book.selectedSection = b.getString("selectedSection");
             book.idleMillis = Math.max(0, Math.min(5000, b.getLong("idle")));
             book.fadeMillis = Math.max(0, Math.min(5000, b.getLong("fade")));
             book.manual = b.getBoolean("manual"); result.books.add(book);
             JSONArray sections = b.getJSONArray("sections");
+            java.util.Set<String> sectionIds = new java.util.HashSet<>();
             for (int si = 0; si < sections.length(); si++) {
                 JSONObject s = sections.getJSONObject(si); Notebook.Section section = new Notebook.Section();
                 section.id = s.getString("id"); section.title = s.getString("title");
+                if (section.id.isEmpty() || !sectionIds.add(section.id)) throw new JSONException("Duplicate or empty section ID");
                 section.text = s.getString("text"); section.trashed = s.getBoolean("trashed");
                 section.caret = Math.max(0, Math.min(section.text.length(), s.getInt("caret")));
                 book.sections.add(section); JSONArray groups = s.getJSONArray("pending");
+                java.util.Set<String> groupIds = new java.util.HashSet<>();
+                java.util.Set<String> strokeIds = new java.util.HashSet<>();
                 for (int gi = 0; gi < groups.length(); gi++) {
                     JSONObject g = groups.getJSONObject(gi); Notebook.Group group = new Notebook.Group();
                     group.id = g.getString("id"); group.anchor = Math.max(0, Math.min(section.text.length(), g.getInt("anchor")));
+                    if (group.id.isEmpty() || !groupIds.add(group.id)) throw new JSONException("Duplicate or empty ink group ID");
                     group.started = g.getLong("started"); group.ended = g.getLong("ended");
                     section.pending.add(group); JSONArray strokes = g.getJSONArray("strokes");
                     for (int ti = 0; ti < strokes.length(); ti++) {
                         JSONObject t = strokes.getJSONObject(ti); JSONArray samples = t.getJSONArray("points");
+                        String strokeId = t.getString("id");
+                        if (strokeId.isEmpty() || !strokeIds.add(strokeId)) throw new JSONException("Duplicate or empty stroke ID");
                         java.util.List<Notebook.Point> points = new java.util.ArrayList<>();
                         for (int pi = 0; pi < samples.length(); pi++) {
                             JSONArray p = samples.getJSONArray(pi);
@@ -101,12 +110,16 @@ public final class NotebookStore {
                             points.add(new Notebook.Point(x, y, pressure, p.getLong(3)));
                         }
                         if (points.isEmpty()) throw new JSONException("Empty ink stroke");
-                        group.strokes.add(new Notebook.Stroke(t.getString("id"), points));
+                        group.strokes.add(new Notebook.Stroke(strokeId, points));
                     }
+                    if (group.strokes.isEmpty()) throw new JSONException("Empty ink group");
                 }
                 JSONArray entries = s.getJSONArray("entries");
                 for (int ei = 0; ei < entries.length(); ei++) {
                     JSONArray e = entries.getJSONArray(ei);
+                    int start = e.getInt(0), length = e.getInt(1);
+                    if (start < 0 || start > section.text.length() || length < 0 || length > section.text.length() - start)
+                        throw new JSONException("Invalid date annotation range");
                     section.entries.add(new Notebook.Entry(e.getInt(0), e.getInt(1), e.getLong(2), e.getLong(3)));
                 }
             }

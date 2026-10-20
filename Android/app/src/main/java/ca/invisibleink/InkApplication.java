@@ -20,6 +20,8 @@ import java.util.concurrent.Executors;
 public class InkApplication extends Application {
     public Notebook library;
     public String loadError, saveError, recognitionStatus = "Checking offline recognition…";
+    public String transferStatus = "";
+    public boolean transferring;
     public boolean ready, downloading, recognizing;
     public Runnable listener;
     private NotebookStore store;
@@ -70,6 +72,49 @@ public class InkApplication extends Application {
                 }).addOnFailureListener(e -> {
                     downloading = false; recognitionStatus = "Download failed. Connect to the internet and retry."; changed();
                 });
+    }
+    public void exportLibrary(android.net.Uri uri) {
+        if (transferring) return;
+        Notebook snapshot = library.copy(); transferring = true;
+        transferStatus = "Writing library backup…"; changed();
+        disk.execute(() -> {
+            try {
+                try (java.io.OutputStream stream = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (stream == null) throw new java.io.IOException("The backup destination could not be opened");
+                    stream.write(NotebookStore.encode(snapshot).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    stream.flush();
+                }
+                main.post(() -> { transferring = false; transferStatus = "Library backup written"; changed(); });
+            } catch (Exception e) {
+                main.post(() -> { transferring = false; transferStatus = "Backup failed: " + e.getMessage(); changed(); });
+            }
+        });
+    }
+    public void importDocument(android.net.Uri uri, boolean plainText, Runnable completion) {
+        if (transferring) return;
+        transferring = true; transferStatus = "Reading import…"; changed();
+        disk.execute(() -> {
+            try {
+                String title = "Imported writing";
+                try (android.database.Cursor cursor = getContentResolver().query(uri,
+                        new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) title = cursor.getString(0);
+                } catch (RuntimeException ignored) { /* A display name is optional for document providers. */ }
+                String text;
+                try (java.io.InputStream stream = getContentResolver().openInputStream(uri)) {
+                    text = LibraryTransfer.readUtf8(stream);
+                }
+                Notebook imported = plainText ? LibraryTransfer.textBook(title, text, System.currentTimeMillis())
+                        : NotebookStore.decode(text);
+                main.post(() -> {
+                    int books = LibraryTransfer.merge(library, imported);
+                    transferring = false; transferStatus = "Imported " + books + " book(s)";
+                    save(); if (completion != null) completion.run();
+                });
+            } catch (Exception e) {
+                main.post(() -> { transferring = false; transferStatus = "Import failed: " + e.getMessage(); changed(); });
+            }
+        });
     }
     /** Snapshot only existing strokes. New groups may be written during recognition. */
     public void recognize(Notebook.Section section, Runnable completion) {

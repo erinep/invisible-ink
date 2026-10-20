@@ -166,4 +166,21 @@ public class AndroidWorkflowTest {
         try { new NotebookStore(directory).read(); fail("Corrupt library was accepted"); }
         catch (org.json.JSONException expected) { assertEquals("broken", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)); }
     }
+    @Test public void backupAndImportOpenSystemDocumentPickerAndCancellationIsHarmless() {
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity activity = controller.get(); View decor = activity.getWindow().getDecorView();
+        for (int choice = 0; choice < 3; choice++) {
+            button(decor, "Backup and import").performClick();
+            android.app.AlertDialog dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            dialog.getListView().performItemClick(null, choice, choice);
+            org.robolectric.shadows.ShadowActivity.IntentForResult result = Shadows.shadowOf(activity).getNextStartedActivityForResult();
+            assertEquals(choice == 0 ? android.content.Intent.ACTION_CREATE_DOCUMENT : android.content.Intent.ACTION_OPEN_DOCUMENT,
+                    result.intent.getAction());
+            assertEquals(700 + choice, result.requestCode);
+            assertEquals(choice == 2 ? "text/*" : "application/json", result.intent.getType());
+            activity.onActivityResult(result.requestCode, android.app.Activity.RESULT_CANCELED, null);
+            assertEquals(1, app().library.books.size());
+        }
+        controller.pause().stop().destroy();
+    }
 }

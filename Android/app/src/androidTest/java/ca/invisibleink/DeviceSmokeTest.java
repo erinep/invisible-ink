@@ -119,6 +119,92 @@ public class DeviceSmokeTest {
         for (int i = 0; i < xy.length; i += 2) points.add(new Notebook.Point(xy[i], xy[i + 1], .6f, 1000 + i * 10));
         return new Notebook.Stroke(points);
     }
+    @android.annotation.TargetApi(30)
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 30)
+    @Test public void mixKeepsEditorAndControlsAboveKeyboardInBothOrientations() throws Exception {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                View root = activity.getWindow().getDecorView();
+                button(root, app().library.selected().title).performClick(); button(root, "Mix").performClick();
+            });
+            for (int orientation : new int[]{android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT}) {
+                scenario.onActivity(activity -> activity.setRequestedOrientation(orientation));
+                int expected = orientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        ? android.content.res.Configuration.ORIENTATION_PORTRAIT : android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+                await(() -> app().getResources().getConfiguration().orientation == expected, 10000);
+                final View[] decor = {null};
+                scenario.onActivity(activity -> {
+                    decor[0] = activity.getWindow().getDecorView(); EditText text = editor(decor[0]); text.requestFocus();
+                });
+                await(() -> decor[0].hasWindowFocus(), 10000);
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                scenario.onActivity(activity -> activity.getWindow().getInsetsController().show(android.view.WindowInsets.Type.ime()));
+                await(() -> decor[0].getRootWindowInsets() != null
+                        && decor[0].getRootWindowInsets().isVisible(android.view.WindowInsets.Type.ime()), 10000);
+                Thread.sleep(600); // Wait for the system keyboard's inset animation, not just visibility.
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                scenario.onActivity(activity -> {
+                    float density = activity.getResources().getDisplayMetrics().density;
+                    assertTrue("Editor collapsed under keyboard: " + editor(decor[0]).getHeight() / density,
+                            editor(decor[0]).getHeight() > 100 * density);
+                    assertTrue("Ink area collapsed under keyboard: " + ink(decor[0]).getHeight() / density,
+                            ink(decor[0]).getHeight() > 60 * density);
+                    android.graphics.Rect controls = new android.graphics.Rect();
+                    android.graphics.Rect paper = new android.graphics.Rect(), prose = new android.graphics.Rect();
+                    boolean paperVisible = ink(decor[0]).getGlobalVisibleRect(paper);
+                    editor(decor[0]).getGlobalVisibleRect(prose);
+                    android.os.Bundle geometry = new android.os.Bundle();
+                    geometry.putString("layout", "paper=" + paper + ", editor=" + prose
+                            + ", inkHeight=" + ink(decor[0]).getHeight() + ", parentHeight=" + ((View)ink(decor[0]).getParent()).getHeight());
+                    InstrumentationRegistry.getInstrumentation().sendStatus(2, geometry);
+                    assertTrue("Ink is clipped: " + paper, paperVisible && paper.height() >= 40 * density);
+                    assertTrue("Ink overlaps prose", paper.top >= prose.bottom);
+                    assertTrue(button(decor[0], "Save ink").getGlobalVisibleRect(controls));
+                    int ime = decor[0].getRootWindowInsets().getInsets(android.view.WindowInsets.Type.ime()).bottom;
+                    int screen = activity.getWindowManager().getCurrentWindowMetrics().getBounds().height();
+                    assertTrue("Save ink is behind the keyboard", controls.bottom <= screen - ime);
+                });
+                Bitmap preview = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+                java.io.File output = new java.io.File(app().getExternalFilesDir("previews"),
+                        expected == android.content.res.Configuration.ORIENTATION_PORTRAIT ? "mix-portrait-keyboard.png" : "mix-landscape-keyboard.png");
+                try (java.io.FileOutputStream stream = new java.io.FileOutputStream(output)) {
+                    assertTrue(preview.compress(Bitmap.CompressFormat.PNG, 100, stream));
+                }
+                preview.recycle();
+                scenario.onActivity(activity -> ((android.view.inputmethod.InputMethodManager)activity.getSystemService(
+                        android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(decor[0].getWindowToken(), 0));
+            }
+        }
+    }
+    @Test public void fullBackupImportAndInvalidImportPreserveExistingLibrary() throws Exception {
+        java.io.File backup = new java.io.File(app().getCacheDir(), "runtime-backup.json");
+        final int[] count = {0}; final String[] selection = {null}, originalText = {null};
+        main(() -> {
+            count[0] = app().library.books.size(); selection[0] = app().library.selectedBook;
+            originalText[0] = app().library.selected().selected().text;
+            app().exportLibrary(android.net.Uri.fromFile(backup));
+        });
+        await(() -> !app().transferring, 10000);
+        assertTrue(app().transferStatus, app().transferStatus.contains("written"));
+        Notebook copy = NotebookStore.decode(new String(java.nio.file.Files.readAllBytes(backup.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals(count[0], copy.books.size());
+        main(() -> app().importDocument(android.net.Uri.fromFile(backup), false, null));
+        await(() -> !app().transferring && !app().unsaved(), 10000);
+        main(() -> {
+            assertEquals(count[0] * 2, app().library.books.size());
+            assertEquals(selection[0], app().library.selectedBook);
+            assertEquals(originalText[0], app().library.selected().selected().text);
+        });
+        java.io.File invalid = new java.io.File(app().getCacheDir(), "invalid-backup.json");
+        java.nio.file.Files.write(invalid.toPath(), "not a backup".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        main(() -> app().importDocument(android.net.Uri.fromFile(invalid), false, null));
+        await(() -> !app().transferring, 10000);
+        main(() -> {
+            assertTrue(app().transferStatus.startsWith("Import failed"));
+            assertEquals(count[0] * 2, app().library.books.size());
+        });
+    }
     @Test public void downloadedEnglishModelRecognizesInkAndCommitsText() throws Exception {
         main(() -> app().downloadModel());
         await(() -> app().ready, 180000);
