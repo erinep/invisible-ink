@@ -8,3 +8,7 @@ release/
 
 # Separate reference repositories
 Related Projects/
+Android/.gradle/
+Android/**/build/
+Android/local.properties
+.android-tools/
