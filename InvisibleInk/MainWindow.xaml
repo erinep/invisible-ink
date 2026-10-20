@@ -1,0 +1,206 @@
+<Window x:Class="InvisibleInk.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:InvisibleInk" xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Invisible Ink · v25" Width="1320" Height="940" MinWidth="1040" MinHeight="760" WindowStyle="None" ResizeMode="CanResize" Background="#211F1C" Foreground="#E8DECB" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen" Closing="Window_Closing" StateChanged="Window_StateChanged">
+  <shell:WindowChrome.WindowChrome><shell:WindowChrome CaptionHeight="34" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/></shell:WindowChrome.WindowChrome>
+  <Window.Resources>
+    <Style TargetType="Paragraph"><Setter Property="Margin" Value="145,0,0,0"/><Setter Property="LineHeight" Value="30"/></Style>
+    <Style x:Key="CaptionButton" TargetType="Button">
+      <Setter Property="Width" Value="44"/><Setter Property="Height" Value="33"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0"/>
+      <Setter Property="Foreground" Value="#AE9A78"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="10"/>
+      <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Frame" Background="{TemplateBinding Background}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="#443B2E"/><Setter Property="Foreground" Value="#F1DFBB"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Frame" Property="Background" Value="#443B2E"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="CoverButton" TargetType="Button">
+      <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Cover" Background="Transparent"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Cover" Property="Opacity" Value="0.9"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Cover" Property="Opacity" Value="0.8"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <LinearGradientBrush x:Key="Paper" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#F9F0DA"/><GradientStop Color="#EEE0C0" Offset="0.75"/><GradientStop Color="#E7D6B1" Offset="1"/></LinearGradientBrush>
+    <Style x:Key="SpaceTab" TargetType="ListBoxItem">
+      <Setter Property="Padding" Value="23,13"/><Setter Property="Margin" Value="0,0,6,0"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="Tab" Background="#2B2721" CornerRadius="8,8,0,0" BorderBrush="#494031" BorderThickness="1,1,1,0" Padding="{TemplateBinding Padding}">
+          <StackPanel><ContentPresenter/><Border x:Name="Underline" Height="2" Background="Transparent" Margin="0,9,0,-8"/></StackPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tab" Property="Background" Value="#494033"/><Setter Property="Foreground" Value="#F5E5C6"/><Setter TargetName="Underline" Property="Background" Value="#CFB381"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="BorderBrush" Value="#A68B60"/></Trigger>
+          <Trigger Property="Tag" Value="Before"><Setter TargetName="Tab" Property="BorderBrush" Value="#E0C18A"/><Setter TargetName="Tab" Property="BorderThickness" Value="3,1,1,0"/></Trigger>
+          <Trigger Property="Tag" Value="After"><Setter TargetName="Tab" Property="BorderBrush" Value="#E0C18A"/><Setter TargetName="Tab" Property="BorderThickness" Value="1,1,3,0"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+  </Window.Resources>
+  <Grid x:Name="ShellRoot">
+    <Grid.RowDefinitions><RowDefinition Height="34"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <Border x:Name="CaptionBar" Background="#211F1C" BorderBrush="#3C3428" BorderThickness="0,0,0,1">
+      <Grid><TextBlock Text="✧   I N V I S I B L E   I N K" FontFamily="Georgia" FontSize="10" Foreground="#A38E6B" Margin="18,0,150,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button x:Name="MinimizeButton" Content="&#xE921;" Style="{StaticResource CaptionButton}" Click="Minimize_Click" ToolTip="Minimize" AutomationProperties.Name="Minimize window"/>
+          <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Click="Maximize_Click" ToolTip="Maximize" AutomationProperties.Name="Maximize or restore window"><TextBlock x:Name="MaximizeGlyph" Text="&#xE922;"/></Button>
+          <Button x:Name="CloseButton" Content="&#xE8BB;" Style="{StaticResource CaptionButton}" Click="Close_Click" ToolTip="Close" AutomationProperties.Name="Close window"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+  <Grid Grid.Row="1">
+  <Grid x:Name="Desk" Margin="28,0" Visibility="Collapsed">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <Grid x:Name="DeskHeader" Margin="0,21,0,20">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="LibraryButton" Content="‹ Library" Click="Library_Click" Background="Transparent" BorderThickness="0" Margin="0,0,18,0"/><TextBlock x:Name="BookTitle" VerticalAlignment="Center" FontFamily="Georgia" FontSize="20" Foreground="#D5BC8D" MaxWidth="540" TextTrimming="CharacterEllipsis"/></StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal"><Button x:Name="TrashButton" Content="Trash" Click="OpenTrash_Click" Padding="11,7" Background="Transparent" BorderThickness="0"/><Button Content="Your files  ↗" Click="OpenFiles_Click" Padding="11,7" Background="Transparent" BorderThickness="0"/><Button Content="Settings" Click="Settings_Click" Padding="11,7" Margin="0"/></StackPanel>
+    </Grid>
+    <Border x:Name="SectionTabs" Grid.Row="1" BorderBrush="#544736" BorderThickness="0,0,0,1">
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <ListBox x:Name="NotebookPicker" SelectionChanged="Notebook_Changed" ItemContainerStyle="{StaticResource SpaceTab}" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Book section tabs" AllowDrop="True" PreviewMouseLeftButtonDown="Section_DragStart" PreviewMouseMove="Section_DragMove" DragOver="Section_DragOver" DragLeave="Section_DragLeave" Drop="Section_Drop" PreviewKeyDown="Section_KeyDown">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayTitle}" FontFamily="Georgia" FontSize="16" MaxWidth="240" TextTrimming="CharacterEllipsis"/></DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+        <Button x:Name="NewSectionButton" Grid.Column="1" Content="+ Section" Click="NewNotebook_Click" Margin="14,4,0,8" Padding="12,8" Background="Transparent"/>
+      </Grid>
+    </Border>
+    <Grid x:Name="SectionHeading" Grid.Row="2" Margin="0,20,0,18">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Grid Margin="0,0,16,0"><TextBlock x:Name="PageTitle" VerticalAlignment="Center" FontFamily="Georgia" FontSize="24" TextTrimming="CharacterEllipsis"/>
+        <StackPanel x:Name="SectionNameEditor" Orientation="Horizontal" Visibility="Collapsed"><TextBox x:Name="SectionTitleInput" Width="300" MaxLength="120" KeyDown="SectionTitle_KeyDown" ToolTip="Optional section title"/><Button x:Name="SaveSectionTitleButton" Content="Save" Click="SaveSectionTitle_Click" Margin="8,0,6,0"/><Button Content="Cancel" Click="CancelSectionTitle_Click"/></StackPanel></Grid>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button x:Name="TrashSectionButton" Content="Move to trash" Click="TrashSection_Click" Padding="10,9" Background="Transparent" BorderThickness="0" ToolTip="Remove this section from the tabs; restore it from Trash"/><Button x:Name="RenameSectionButton" Content="Title" Click="RenameSpace_Click" Padding="10,9" Background="Transparent" BorderThickness="0" Margin="0,0,16,0"/>
+      </StackPanel>
+    </Grid>
+    <Grid Grid.Row="3">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Border x:Name="Notice" Background="#4C3A24" Margin="0,0,0,12" Padding="12" Visibility="Collapsed" CornerRadius="5"><TextBlock x:Name="NoticeText" TextWrapping="Wrap" Foreground="#F3D7A4"/></Border>
+        <Grid x:Name="WorkspaceGrid" Grid.Row="1" MaxWidth="1100">
+          <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="0"/><RowDefinition Height="0"/></Grid.RowDefinitions>
+        <Grid x:Name="PaperHost" MaxWidth="1100" HorizontalAlignment="Stretch">
+          <!-- A simple static offset gives the paper depth without a bitmap
+               effect or a cache anywhere in the live ink visual tree. -->
+          <Border x:Name="PaperShadow" CornerRadius="5" Background="#50000000" Margin="3,6,-3,-6" IsHitTestVisible="False"/>
+          <Border x:Name="PaperContent" CornerRadius="3" Background="{StaticResource Paper}">
+          <Grid ClipToBounds="True">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <StackPanel>
+            <TextBlock x:Name="PaperHeading" Margin="32,22,28,0" FontFamily="Georgia" FontSize="12" Foreground="#877354" VerticalAlignment="Center"/>
+            <DockPanel x:Name="ContextStrip" Margin="24,6,24,0" Visibility="Collapsed"><Button Content="Go to end" Click="GoToEnd_Click" DockPanel.Dock="Right" Padding="8,4" Margin="8,0,0,0" FontSize="11"/><TextBlock x:Name="InsertionContext" FontFamily="Courier New" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#877354"/></DockPanel>
+            </StackPanel>
+            <Grid Grid.Row="1" x:Name="WritingSurface" Margin="0,10,0,0">
+              <local:PaperRuling x:Name="Ruling" IsHitTestVisible="False"/>
+              <local:ResponsiveInkCanvas x:Name="Ink" Background="Transparent" StrokeCollected="Ink_StrokeCollected" EraseRequested="Ink_StrokeErasing" PreviewStylusDown="Ink_StylusDown" PreviewStylusUp="Ink_StylusUp" PreviewMouseDown="Ink_MouseDown" PreviewMouseUp="Ink_MouseUp" UseCustomCursor="False"/>
+              <local:InkFadeLayer x:Name="InkFades" IsHitTestVisible="False" ClipToBounds="True"/>
+              <StackPanel x:Name="Welcome" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="50,0">
+                <TextBlock x:Name="WelcomeText" Text="Write here" Foreground="#9B8663" FontFamily="Georgia" FontSize="22" TextAlignment="Center"/>
+              </StackPanel>
+              <AdornerDecorator><RichTextBox x:Name="Reader" Visibility="Collapsed" IsReadOnly="False" IsUndoEnabled="False" IsReadOnlyCaretVisible="False" IsDocumentEnabled="True" Background="Transparent" BorderThickness="0" FontFamily="Courier New" FontSize="19" Foreground="#403426" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/></AdornerDecorator>
+            </Grid>
+            <Grid x:Name="PaperFooter" Grid.Row="2" Margin="30,12,28,20"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock x:Name="PageFooter" Foreground="#9B8663" FontFamily="Georgia" FontStyle="Italic" FontSize="11" TextWrapping="Wrap" Margin="0,0,12,0"/><TextBlock Grid.Column="1" x:Name="WordCount" Text="0 words" Foreground="#9B8663" FontSize="11"/></Grid>
+          </Grid>
+          </Border>
+        </Grid>
+          <GridSplitter x:Name="SplitDivider" Grid.Row="1" Height="8" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" Background="Transparent" Visibility="Collapsed" ResizeBehavior="PreviousAndNext" ResizeDirection="Rows"/>
+          <Border x:Name="SplitPane" Grid.Row="0" Visibility="Collapsed" Background="{StaticResource Paper}" CornerRadius="3">
+            <Grid ClipToBounds="True"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <TextBlock x:Name="SplitHeading" Text="{Binding ElementName=PaperHeading, Path=Text}" FontFamily="Georgia" FontSize="12" Foreground="#877354" Margin="32,22,28,0" VerticalAlignment="Center"/>
+              <AdornerDecorator Grid.Row="1" Margin="0,10,0,0"><RichTextBox x:Name="LiveText" IsReadOnly="False" IsUndoEnabled="False" IsReadOnlyCaretVisible="False" IsDocumentEnabled="True" Background="Transparent" BorderThickness="0" FontFamily="Courier New" FontSize="19" Foreground="#403426" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Mix reading view"/></AdornerDecorator>
+              <TextBlock Grid.Row="2" Text="{Binding ElementName=WordCount, Path=Text}" Foreground="{Binding ElementName=WordCount, Path=Foreground}" FontSize="11" HorizontalAlignment="Right" Margin="30,12,28,20"/>
+            </Grid>
+          </Border>
+        </Grid>
+        <Border x:Name="ControlBar" Grid.Row="2" Background="#2B2721" BorderBrush="#443C2F" BorderThickness="1" CornerRadius="5" Padding="10,7" Margin="0,12,0,14">
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="WriteButton" Content="Write" Click="Write_Click" Padding="7,8" Margin="0,0,3,0"/>
+              <Button x:Name="SplitButton" Content="Mix" Click="Split_Click" Padding="7,8" Margin="0,0,3,0" ToolTip="Saved text above a compact handwriting area"/>
+              <Button x:Name="ReadButton" Content="Read" Click="Read_Click" Padding="7,8" Margin="0,0,8,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,4,0"><TextBlock x:Name="StatusText" Text="" FontSize="11" MaxWidth="90" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="EngineText" Visibility="Collapsed"/></StackPanel>
+            <StackPanel x:Name="TimingControls" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+              <CheckBox x:Name="ManualSaveToggle" Content="Manual" Foreground="#E8DECB" FontSize="11" Checked="ManualSave_Changed" Unchecked="ManualSave_Changed" VerticalAlignment="Center" Margin="0,0,10,0" ToolTip="Keep ink visible until Save ink, Read, or Paragraph is selected."/>
+              <StackPanel Width="85" Margin="0,0,8,0"><DockPanel><TextBlock Text="Idle" FontSize="10"/><TextBlock Text="{Binding ElementName=IdleSlider, Path=Value, StringFormat={}{0:0.0} s}" HorizontalAlignment="Right" FontSize="10" Foreground="#C5A677"/></DockPanel><Slider x:Name="IdleSlider" Minimum="0" Maximum="5" TickFrequency="0.1" IsSnapToTickEnabled="True" ValueChanged="Timing_Changed" ToolTip="Pause before ink fades. Recognition groups strokes after at least 3 seconds without writing." AutomationProperties.Name="Idle delay in seconds"/></StackPanel>
+              <StackPanel Width="85"><DockPanel><TextBlock Text="Fade" FontSize="10"/><TextBlock Text="{Binding ElementName=FadeSlider, Path=Value, StringFormat={}{0:0.0} s}" HorizontalAlignment="Right" FontSize="10" Foreground="#C5A677"/></DockPanel><Slider x:Name="FadeSlider" Minimum="0" Maximum="5" TickFrequency="0.1" IsSnapToTickEnabled="True" ValueChanged="Timing_Changed" AutomationProperties.Name="Fade duration in seconds" ToolTip="Duration of the next group's fade"/></StackPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="ParagraphButton" Content="¶ Paragraph" Click="Paragraph_Click" ToolTip="Start a paragraph (Ctrl+Enter)" Padding="7,8"/><Button x:Name="UndoButton" Content="Undo" Click="Undo_Click" ToolTip="Undo typing, ink, paragraph or recognition (Ctrl+Z)" Padding="7,8"/><Button x:Name="RedoButton" Content="Redo" Click="Redo_Click" ToolTip="Redo (Ctrl+Y)" Padding="7,8"/><StackPanel x:Name="InkActions" Orientation="Horizontal" VerticalAlignment="Center"><Button x:Name="RetryButton" Content="Transcribe" Click="Transcribe_Click" Visibility="Collapsed" Padding="7,8"/><Button x:Name="SaveButton" Content="Save ink" Click="Settle_Click" ToolTip="Recognize pending ink (Ctrl+S)" Padding="7,8"/></StackPanel></StackPanel>
+            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+              <Button x:Name="MarksButton" Content="¶" Click="Marks_Click" Padding="8,8" ToolTip="Show paragraph breaks in Read and Mix views" AutomationProperties.Name="Show paragraph marks"/>
+            </StackPanel>
+            <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="PaperButton" Content="Paper ▴" Click="Paper_Click" Padding="7,8" VerticalAlignment="Center"/>
+            <Button x:Name="ZenButton" Content="Zen" Click="Zen_Click" ToolTip="Full-screen writing (F11). Escape exits." Padding="7,8" VerticalAlignment="Center" Margin="0"/>
+            </StackPanel>
+            <Popup x:Name="PaperPopup" PlacementTarget="{Binding ElementName=PaperButton}" Placement="Top" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+              <Border Background="#2B2721" BorderBrush="#796343" BorderThickness="1" CornerRadius="5" Padding="18" Margin="0,0,0,8">
+                <StackPanel Width="200"><TextBlock Text="Paper" FontFamily="Georgia" FontSize="18" Foreground="#E8DECB" Margin="0,0,0,14"/>
+                  <TextBlock Text="Colour" Foreground="#B6A180" Margin="0,0,0,6"/><ComboBox x:Name="PaperThemePicker" DisplayMemberPath="Title" SelectedValuePath="Id" SelectionChanged="Paper_Changed" AutomationProperties.Name="Paper colour"/>
+                  <TextBlock Text="Ruling" Foreground="#B6A180" Margin="0,14,0,6"/><ComboBox x:Name="PaperPatternPicker" DisplayMemberPath="Title" SelectedValuePath="Id" SelectionChanged="Paper_Changed" AutomationProperties.Name="Paper ruling"/>
+                </StackPanel>
+              </Border>
+            </Popup>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+    <Grid x:Name="TrashOverlay" Grid.RowSpan="4" Panel.ZIndex="20" Background="#A0000000" Visibility="Collapsed">
+      <Border HorizontalAlignment="Right" Width="440" Background="#29251F" BorderBrush="#665438" BorderThickness="1,0,0,0" Padding="24">
+        <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Grid><TextBlock Text="Trash" FontFamily="Georgia" FontSize="25" VerticalAlignment="Center"/><Button x:Name="CloseTrashButton" Content="Close" Click="CloseTrash_Click" HorizontalAlignment="Right" Margin="0"/></Grid>
+          <TextBlock Grid.Row="1" Text="Removed sections from this book" Foreground="#B3A084" Margin="0,16,0,20"/>
+          <Grid Grid.Row="2">
+            <TextBlock x:Name="TrashEmpty" Text="Trash is empty." Foreground="#B3A084" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <ListBox x:Name="TrashPicker" AutomationProperties.Name="Trashed sections" ScrollViewer.VerticalScrollBarVisibility="Auto">
+              <ListBox.ItemTemplate><DataTemplate><Grid Margin="0,5"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,10,0"><TextBlock Text="{Binding Label}" FontFamily="Georgia" FontSize="16" TextWrapping="Wrap"/><TextBlock Text="{Binding DeletedLabel}" Foreground="#B3A084" FontSize="11" Margin="0,7,0,0"/></StackPanel>
+                <Button Grid.Column="1" Content="Restore" Click="RestoreSection_Click" VerticalAlignment="Center" Margin="0" ToolTip="Restore this section to the book"/>
+              </Grid></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+          <TextBlock x:Name="TrashStatus" Grid.Row="3" Text="Text and unfinished handwriting are kept until restored." FontSize="12" Foreground="#B3A084" TextWrapping="Wrap" Margin="0,20,0,0"/>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+  <Grid x:Name="LibraryView">
+    <Grid.Background><RadialGradientBrush Center="0.5,0.42" GradientOrigin="0.5,0.42" RadiusX="0.8" RadiusY="0.9"><GradientStop Color="#3C342A"/><GradientStop Color="#191A19" Offset="1"/></RadialGradientBrush></Grid.Background>
+    <Grid Margin="60,38,60,26">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <Grid><TextBlock Text="I N V I S I B L E   I N K" Foreground="#C9AE7F" FontSize="14" FontFamily="Georgia"/><TextBlock Text="BOOKS" Foreground="#8C806C" HorizontalAlignment="Right" FontSize="10"/></Grid>
+      <StackPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,44,0,30">
+        <TextBlock Text="Library" FontFamily="Georgia" FontSize="34" Foreground="#E9DBC0" TextAlignment="Center"/>
+        <TextBlock Text="Click a book to open it." FontFamily="Georgia" FontSize="15" FontStyle="Italic" Foreground="#B09C7E" Margin="0,15,0,0" TextAlignment="Center"/>
+      </StackPanel>
+      <ListBox Grid.Row="2" x:Name="BookPicker" SelectionChanged="BookPicker_Changed" AutomationProperties.Name="Library books" HorizontalContentAlignment="Center" ScrollViewer.VerticalScrollBarVisibility="Auto">
+        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+          <Setter Property="Margin" Value="14,12,14,24"/><Setter Property="Cursor" Value="Hand"/>
+          <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Selection" Padding="7" BorderThickness="1" BorderBrush="Transparent" CornerRadius="7"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="Selection" Property="BorderBrush" Value="#C9AE7F"/><Setter TargetName="Selection" Property="Background" Value="#18C9AE7F"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Selection" Property="BorderBrush" Value="#8F795A"/></Trigger></ControlTemplate.Triggers>
+          </ControlTemplate></Setter.Value></Setter>
+        </Style></ListBox.ItemContainerStyle>
+        <ListBox.ItemTemplate><DataTemplate>
+          <Button Click="BookCover_Click" Style="{StaticResource CoverButton}" AutomationProperties.Name="{Binding Title, StringFormat=Open book: {0}}" ToolTip="Open this book"><Grid Width="216" Height="295">
+            <Border Background="#14000000" CornerRadius="4" Margin="9,8,-5,-6"/>
+            <Border Background="#D2C2A2" CornerRadius="3" Margin="7,3,0,0"/>
+            <Border Background="{Binding CoverColor}" CornerRadius="4,9,9,4" Margin="0,0,4,5" BorderBrush="#807355" BorderThickness="1">
+              <Grid>
+                <Border HorizontalAlignment="Left" Width="15" Background="#35000000" BorderBrush="#406E604B" BorderThickness="0,0,1,0"/>
+                <Border BorderBrush="#887C694C" BorderThickness="1" Margin="27,20,18,20">
+                  <Grid Margin="12,18"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <TextBlock Text="✧" FontSize="25" Foreground="#C8AD7A" HorizontalAlignment="Center"/>
+                    <TextBlock Grid.Row="1" Text="{Binding Title}" FontFamily="Georgia" FontSize="23" Foreground="#EADBB7" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" MaxHeight="146" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Grid.Row="2"><Border Height="1" Width="40" Background="#AC9364" HorizontalAlignment="Center" Margin="0,0,0,12"/><TextBlock Text="INVISIBLE INK" FontFamily="Georgia" FontSize="8" Foreground="#BEA77E" HorizontalAlignment="Center"/></StackPanel>
+                  </Grid>
+                </Border>
+              </Grid>
+            </Border>
+          </Grid></Button>
+        </DataTemplate></ListBox.ItemTemplate>
+      </ListBox>
+      <StackPanel Grid.Row="3" HorizontalAlignment="Center" Margin="0,20,0,0">
+        <TextBlock x:Name="LibraryStatus" Foreground="#B6A180" TextAlignment="Center" Margin="0,0,0,16" TextWrapping="Wrap" MaxWidth="760"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"><Button x:Name="OpenBookButton" Content="Open book  →" Click="OpenBook_Click" Background="#635036" Padding="30,13"/><Button Content="+ New book" Click="NewBook_Click" Padding="22,13"/><Button x:Name="RenameBookButton" Content="Rename book" Click="RenameBook_Click" Background="Transparent" Padding="18,13"/></StackPanel>
+        <StackPanel x:Name="BookNameEditor" Orientation="Horizontal" Visibility="Collapsed" HorizontalAlignment="Center" Margin="0,16,0,0"><TextBox x:Name="BookTitleInput" Width="320" MaxLength="120" KeyDown="BookTitle_KeyDown"/><Button x:Name="SaveBookTitleButton" Content="Save" Click="SaveBookTitle_Click" Margin="8,0,6,0"/><Button Content="Cancel" Click="CancelBookTitle_Click"/></StackPanel>
+      </StackPanel>
+    </Grid>
+  </Grid>
+  </Grid>
+  </Grid>
+</Window>

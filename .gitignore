@@ -1,0 +1,10 @@
+.build-home/
+.packages/
+.test-output/
+**/bin/
+**/obj/
+release/
+*.user
+
+# Separate reference repositories
+Related Projects/
