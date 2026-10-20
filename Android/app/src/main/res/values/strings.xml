@@ -1,0 +1,8 @@
+<resources>
+    <string name="desk_status">%1$s · %2$s%3$s</string>
+    <plurals name="pending_status">
+        <item quantity="one">\u0020· %1$d ink group waiting</item>
+        <item quantity="other">\u0020· %1$d ink groups waiting</item>
+    </plurals>
+    <string name="manual_mode">Manual: keep ink until Save ink</string>
+</resources>

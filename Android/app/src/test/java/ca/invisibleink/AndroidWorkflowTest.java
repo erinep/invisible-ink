@@ -1,0 +1,169 @@
+package ca.invisibleink;
+
+import android.app.Application;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+import org.robolectric.Shadows;
+import org.robolectric.util.ReflectionHelpers;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 33, application = AndroidWorkflowTest.TestApp.class, qualifiers = "w1280dp-h800dp-land")
+public class AndroidWorkflowTest {
+    public static class TestApp extends InkApplication {
+        public int saves;
+        @Override public void onCreate() { library = new Notebook(); library.selected(); recognitionStatus = "Test model unavailable"; }
+        @Override public void save() { saves++; changed(); }
+    }
+    private TestApp app() { return (TestApp) RuntimeEnvironment.getApplication(); }
+    private <T extends View> T find(View view, Class<T> type) {
+        if (type.isInstance(view)) return type.cast(view);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup)view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                T result = find(group.getChildAt(i), type); if (result != null) return result;
+            }
+        }
+        return null;
+    }
+    private Button button(View view, String text) {
+        if (view instanceof Button && ((Button)view).getText().toString().equals(text)) return (Button)view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup)view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                Button b = button(group.getChildAt(i), text); if (b != null) return b;
+            }
+        }
+        return null;
+    }
+    private void event(InkView view, int action, int tool, float x, float pressure, int flags) {
+        MotionEvent.PointerProperties p = new MotionEvent.PointerProperties(); p.id = 7; p.toolType = tool;
+        MotionEvent.PointerCoords c = new MotionEvent.PointerCoords(); c.x = x; c.y = 40; c.pressure = pressure;
+        long now = SystemClock.uptimeMillis();
+        MotionEvent event = MotionEvent.obtain(now, now, action, 1, new MotionEvent.PointerProperties[]{p},
+                new MotionEvent.PointerCoords[]{c}, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_STYLUS, flags);
+        view.onTouchEvent(event); event.recycle();
+    }
+    @Test public void capturesPressureAndRejectsFingersAndCancellation() {
+        Application context = app(); FrameLayout parent = new FrameLayout(context); InkView view = new InkView(context);
+        parent.addView(view); view.layout(0, 0, 1000, 600);
+        List<Notebook.Stroke> completed = new ArrayList<>();
+        view.bind(new Notebook.Section(), new InkView.Listener() {
+            public String begin() { return "group"; }
+            public void completed(String id, Notebook.Stroke stroke) { completed.add(stroke); }
+            public void settled() { }
+            public void eraser() { }
+        });
+        event(view, MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_FINGER, 10, 1, 0);
+        event(view, MotionEvent.ACTION_UP, MotionEvent.TOOL_TYPE_FINGER, 11, 1, 0);
+        assertTrue(completed.isEmpty());
+        event(view, MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_STYLUS, 10, .2f, 0);
+        event(view, MotionEvent.ACTION_MOVE, MotionEvent.TOOL_TYPE_STYLUS, 20, .8f, 0);
+        event(view, MotionEvent.ACTION_UP, MotionEvent.TOOL_TYPE_STYLUS, 30, .9f, 0);
+        assertEquals(1, completed.size()); assertEquals(3, completed.get(0).points.size());
+        assertEquals(.8f, completed.get(0).points.get(1).pressure, .001);
+        event(view, MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_STYLUS, 40, .5f, 0);
+        event(view, MotionEvent.ACTION_UP, MotionEvent.TOOL_TYPE_STYLUS, 41, .5f, 0x20);
+        assertEquals(1, completed.size()); assertFalse(view.isWriting());
+        event(view, MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_STYLUS, 50, .5f, 0);
+        event(view, MotionEvent.ACTION_CANCEL, MotionEvent.TOOL_TYPE_STYLUS, 51, .5f, 0);
+        assertEquals(1, completed.size());
+    }
+    @Test public void longStrokeKeepsAllSamplesAndLifecycleFinishesItOnce() {
+        FrameLayout parent = new FrameLayout(app()); InkView view = new InkView(app()); parent.addView(view);
+        view.layout(0, 0, 1000, 600); List<Notebook.Stroke> completed = new ArrayList<>();
+        view.bind(new Notebook.Section(), new InkView.Listener() {
+            public String begin() { return "long"; }
+            public void completed(String id, Notebook.Stroke stroke) { completed.add(stroke); }
+            public void settled() { }
+            public void eraser() { }
+        });
+        event(view, MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_STYLUS, 0, .2f, 0);
+        for (int i = 1; i <= 12000; i++) {
+            event(view, MotionEvent.ACTION_MOVE, MotionEvent.TOOL_TYPE_STYLUS, i % 900, .6f, 0);
+            if (i % 1000 == 0) view.draw(new Canvas(Bitmap.createBitmap(1000, 600, Bitmap.Config.ARGB_8888)));
+        }
+        view.finishPartial(); view.finishPartial();
+        assertEquals(1, completed.size()); assertEquals(12001, completed.get(0).points.size());
+    }
+    @Test public void inkWaitsForDurableSaveBeforeFadingAndNewInputDoesNotRestoreIt() {
+        FrameLayout parent = new FrameLayout(app()); InkView view = new InkView(app()); parent.addView(view);
+        view.layout(0, 0, 1000, 600); Notebook.Section section = new Notebook.Section();
+        boolean[] durable = {false}; int[] sequence = {0};
+        view.bind(section, new InkView.Listener() {
+            public String begin() { return "group-" + sequence[0]++; }
+            public void completed(String id, Notebook.Stroke stroke) {
+                Notebook.Group group = new Notebook.Group(); group.id = id; group.strokes.add(stroke);
+                section.pending.add(group);
+            }
+            public void settled() { }
+            public void eraser() { }
+            public boolean canFade() { return durable[0]; }
+        });
+        view.timing(0, 0, false);
+        event(view, MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_STYLUS, 10, .2f, 0);
+        event(view, MotionEvent.ACTION_UP, MotionEvent.TOOL_TYPE_STYLUS, 20, .8f, 0);
+        view.seal(); // This standalone view is not attached to a window timer queue.
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+        Canvas canvas = new Canvas(Bitmap.createBitmap(1000, 600, Bitmap.Config.ARGB_8888)); view.draw(canvas);
+        List<?> layers = ReflectionHelpers.getField(view, "layers"); assertEquals(1, layers.size());
+        durable[0] = true; view.syncPending();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)); view.draw(canvas);
+        assertEquals(0, layers.size()); assertEquals(1, section.pending.size());
+        event(view, MotionEvent.ACTION_DOWN, MotionEvent.TOOL_TYPE_STYLUS, 30, .5f, 0); view.draw(canvas);
+        assertEquals(0, layers.size()); // active raster is separate; the faded group stays hidden
+        view.finishPartial(); view.timing(0, 0, true); view.draw(canvas);
+        assertEquals(1, layers.size()); // Manual restores every pending group into one recovery raster
+    }
+    @Test public void opensBookTypesInMixAndRestoresAfterRecreation() {
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        MainActivity activity = controller.get(); View decor = activity.getWindow().getDecorView();
+        button(decor, "Untitled book").performClick();
+        button(decor, "Mix").performClick();
+        EditText editor = find(decor, EditText.class); editor.setText("A saved paragraph.\nSecond line.");
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500));
+        assertEquals(editor.getText().toString(), app().library.selected().selected().text);
+        assertTrue(app().saves > 0);
+        controller.recreate();
+        assertEquals("A saved paragraph.\nSecond line.", find(controller.get().getWindow().getDecorView(), EditText.class).getText().toString());
+        controller.pause().stop().destroy();
+    }
+    @Test public void atomicStoreRecoversPreviousSnapshotAfterInterruptedWrite() throws Exception {
+        File directory = Files.createTempDirectory("invisible-ink-atomic").toFile();
+        NotebookStore store = new NotebookStore(directory); Notebook original = new Notebook();
+        original.selected().selected().text = "Recovered text"; store.write(original);
+        // An interrupted write leaves .new beside the last committed snapshot.
+        Files.write(new File(directory, "library-v1.json.new").toPath(), "{incomplete".getBytes(StandardCharsets.UTF_8));
+        assertEquals("Recovered text", store.read().selected().selected().text);
+        Notebook next = original.copy(); next.selected().selected().text = "Next transaction"; store.write(next);
+        assertEquals("Next transaction", store.read().selected().selected().text);
+    }
+    @Test public void corruptCommittedLibraryIsRejectedAndPreserved() throws Exception {
+        File directory = Files.createTempDirectory("invisible-ink-corrupt").toFile();
+        File file = new File(directory, "library-v1.json"); Files.write(file.toPath(), "broken".getBytes(StandardCharsets.UTF_8));
+        try { new NotebookStore(directory).read(); fail("Corrupt library was accepted"); }
+        catch (org.json.JSONException expected) { assertEquals("broken", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)); }
+    }
+}

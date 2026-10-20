@@ -13,14 +13,14 @@ text and removal of pending ink have been saved together successfully.
 
 ## Milestones
 
-- [ ] 1. Android project and reproducible local build; workspace-local tooling if needed.
-- [ ] 2. Writing page: stylus-only input, pressure, historical samples, palm cancellation,
+- [x] 1. Android project and reproducible local build; workspace-local tooling if needed.
+- [x] 2. Prototype writing page: stylus-only input, pressure, historical samples, palm cancellation,
       idle delay and group fading. No recognition or disk work during a live stroke.
-- [ ] 3. Persist completed pending strokes, atomic document saves, restore after process
+- [x] 3. Persist completed pending strokes, atomic document saves, restore after process
       death and rotation. Never discard ink on recognition failure.
-- [ ] 4. Offline recognition: explicit model download, availability/status, serialized
+- [x] 4. Offline recognition: explicit model download, availability/status, serialized
       recognition, stable insertion destinations, preserve new strokes during requests.
-- [ ] 5. Library, sections, Write/Mix/Read, editable text, manual recognition, settings.
+- [x] 5. Prototype library, sections, Write/Mix/Read, editable text, manual recognition, settings.
 - [ ] 6. Meaningful automated checks, debug APK, install instructions and device checklist.
 
 ## Acceptance checks
@@ -41,15 +41,63 @@ Do not push, publish, overwrite Windows documents, or claim feature parity early
 ## Progress
 
 - Initial Windows source and tests committed; clean android branch created.
-- Android tools (Java, Gradle, adb) were not found on PATH; usual Android installation
-  directories and Android/Java environment variables were absent. Investigate local
-  installations before downloading workspace-local tools.
-- Native Android project scaffold started. No Android build or device test yet.
-- Initial InkView captures stylus pressure and historical samples and previews fading.
-  This is incomplete: current redraw scans all points, faded ink can reappear on new
-  input, completed ink is not persisted, and per-pointer cancellation needs handling.
-  Replace this preview with retained live/fading groups and bounded rendering before
-  considering milestone 2 complete. UI explicitly says handwriting is not saved.
+- Java 17, Gradle 8.9, SDK 35, platform tools, emulator and an API 33 Google APIs
+  tablet image are installed under ignored .android-tools/. Gradle wrapper (with
+  checksum) and Build-Android.ps1 are included for reproducible builds.
+- Native library/books/sections, trash and restore, Write/Mix/Read, editable prose,
+  paragraph insertion, timing settings, Manual mode, last-stroke undo and text share
+  export are implemented. This is prototype feature coverage, not Windows parity.
+- Ink rendering now uses incremental bounded rasters during a live stroke. Completed
+  groups fade independently; new input does not resurrect previously faded ink.
+  Original points, pressure and epoch timestamps remain in pending groups. Recovery
+  and Manual mode re-render pending ink. Finger input and canceled pointers are ignored.
+- Background snapshots commit all library state as one flushed atomic replacement.
+  Asynchronous recognition batches same-destination groups, retains failures, rejects
+  changed input, moves anchors with typing, and never removes later handwriting.
+- Build-Android.ps1 -Verify passed: APK build, all 20 JVM/Robolectric checks and
+  Android lint (0 errors; 3 notices about newer optional Android test-library versions).
+- Three actual Android API 33 emulator tests passed: real SDK startup, editable UI and
+  Activity recreation, partial live-stroke recovery, atomic disk reload, model download,
+  and native recognition of synthetic printed ink. A separate native recognition test
+  passed with Android reporting "Active default network: none". This is actual Android
+  testing, not physical Samsung testing.
+- Inspected .test-output/android/mix-landscape.png, captured from the actual emulator.
+  The basic landscape layout is readable and unclipped. Controls are still plain
+  platform buttons; portrait and keyboard layout need further review.
+- Automatic visual fades and automatic recognition now wait for durable save success.
+  A save failure keeps current waiting ink visible and exposes a retry action.
+- A desktop-JVM-only ML Kit VerifyError prevents directly initializing the optimized
+  recognition SDK in Robolectric. UI simulations use TestApp; native integration is
+  checked by DeviceSmokeTest on the emulator. Do not add a redundant MlKit.initialize
+  call: the manifest provider already initializes it and a second call fails.
+
+## Next work
+
+1. Add full-library backup/import via Android document picker and plain-text import
+   from Windows exports. Current text share exports only a section, not pending ink.
+2. Improve tablet layouts in both orientations, keyboard insets, section reordering,
+   date annotations and shared undo/redo. Current dates are a section summary and
+   Undo ink only removes unrecognized strokes.
+3. Review runtime save/recognition races and extreme rapid input. At most six group
+   rasters are retained; an oldest visual fade may end early at extreme input rates,
+   with its original points still preserved. Recovery groups use one combined raster.
+4. Publish nothing. Keep automation active while material prototype work remains,
+   and provide a handoff by the overnight cutoff. Physical pen/accuracy checks are
+   explicitly outstanding regardless of emulator test results.
+
+## Emulator notes
+
+The local headless emulator currently runs as emulator-5580. Its AVD is
+.android-tools/tablet-avd; AVD registration is in .android-tools/avd-home.
+Set ANDROID_HOME and ANDROID_SDK_ROOT to .android-tools/sdk, ANDROID_AVD_HOME to
+.android-tools/avd-home, and ANDROID_USER_HOME to .android-tools/android-user when
+starting it. Use -avd invisible-ink-tablet -no-window -no-audio -no-snapshot
+-gpu swiftshader -memory 2048 -cores 2 -port 5580. Wait for sys.boot_completed=1
+before installing. SDK/image paths in config.ini are absolute to handle spaces.
+Current logs: .android-tools/verification.log, instrumentation-build.log,
+device-tests.log, offline-recognition-test.log, emulator.log. These logs and all
+tools are ignored by Git. Emulator is shut down after this checkpoint; restart it
+using the above settings for the next runtime check.
 
 ## Documentation
 

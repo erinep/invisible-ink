@@ -1,0 +1,110 @@
+package ca.invisibleink;
+
+import android.app.Application;
+import android.os.Handler;
+import android.os.Looper;
+import com.google.mlkit.common.model.DownloadConditions;
+import com.google.mlkit.common.model.RemoteModelManager;
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognition;
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModel;
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognitionModelIdentifier;
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizer;
+import com.google.mlkit.vision.digitalink.recognition.DigitalInkRecognizerOptions;
+import com.google.mlkit.vision.digitalink.recognition.Ink;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Owns async work across Activity recreation. All model mutations occur on main. */
+public class InkApplication extends Application {
+    public Notebook library;
+    public String loadError, saveError, recognitionStatus = "Checking offline recognition…";
+    public boolean ready, downloading, recognizing;
+    public Runnable listener;
+    private NotebookStore store;
+    private final ExecutorService disk = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private DigitalInkRecognitionModel model;
+    private DigitalInkRecognizer recognizer;
+    Exception recognitionSetupError;
+    private long revision, savedRevision;
+
+    @Override public void onCreate() {
+        super.onCreate(); store = new NotebookStore(getFilesDir());
+        try { library = store.read(); }
+        catch (Exception e) { loadError = "Your library could not be opened. It has been preserved. " + e.getMessage(); return; }
+        try {
+            DigitalInkRecognitionModelIdentifier language = DigitalInkRecognitionModelIdentifier.fromLanguageTag("en-US");
+            if (language == null) throw new IllegalStateException("English model unavailable");
+            model = DigitalInkRecognitionModel.builder(language).build();
+            recognizer = DigitalInkRecognition.getClient(DigitalInkRecognizerOptions.builder(model).build());
+            RemoteModelManager.getInstance().isModelDownloaded(model).addOnSuccessListener(value -> {
+                ready = value;
+                recognitionStatus = value ? "Offline recognition ready" : "Download English to enable offline recognition";
+                changed();
+            }).addOnFailureListener(e -> { recognitionStatus = "Model check failed; your ink is kept"; changed(); });
+        } catch (Exception e) { recognitionSetupError = e; recognitionStatus = "Recognition unavailable; your ink is kept"; }
+    }
+    public void changed() { if (listener != null) listener.run(); }
+    public boolean unsaved() { return savedRevision < revision; }
+    public void save() {
+        if (library == null || loadError != null) return;
+        Notebook snapshot = library.copy(); final long version = ++revision;
+        disk.execute(() -> {
+            try {
+                store.write(snapshot);
+                main.post(() -> { savedRevision = version; saveError = null; changed(); });
+            } catch (Exception e) {
+                main.post(() -> { saveError = "Save failed. Keep the app open and retry: " + e.getMessage(); changed(); });
+            }
+        });
+        changed();
+    }
+    public void downloadModel() {
+        if (model == null || downloading) return;
+        downloading = true; recognitionStatus = "Downloading English model…"; changed();
+        RemoteModelManager.getInstance().download(model, new DownloadConditions.Builder().build())
+                .addOnSuccessListener(unused -> {
+                    downloading = false; ready = true; recognitionStatus = "Offline recognition ready"; changed();
+                }).addOnFailureListener(e -> {
+                    downloading = false; recognitionStatus = "Download failed. Connect to the internet and retry."; changed();
+                });
+    }
+    /** Snapshot only existing strokes. New groups may be written during recognition. */
+    public void recognize(Notebook.Section section, Runnable completion) {
+        if (!ready || recognizing || section.pending.isEmpty()) return;
+        // Recognize one destination at a time, batching spatial groups at the same cursor.
+        Notebook.Group first = section.pending.get(0);
+        int target = first.anchor;
+        List<Notebook.Group> batch = new ArrayList<>();
+        for (Notebook.Group group : section.pending) {
+            if (group.anchor != target) break;
+            batch.add(group.copy());
+        }
+        Ink.Builder ink = Ink.builder();
+        for (Notebook.Group group : batch) for (Notebook.Stroke stroke : group.strokes) {
+            Ink.Stroke.Builder s = Ink.Stroke.builder();
+            for (Notebook.Point p : stroke.points) s.addPoint(Ink.Point.create(p.x, p.y, p.time));
+            ink.addStroke(s.build());
+        }
+        recognizing = true; recognitionStatus = "Recognizing on this tablet…"; changed();
+        recognizer.recognize(ink.build()).addOnSuccessListener(result -> {
+            recognizing = false;
+            boolean committed = false;
+            if (result.getCandidates().isEmpty() || result.getCandidates().get(0).getText().trim().isEmpty()) {
+                recognitionStatus = "No words found. Your ink is kept; try Save ink again.";
+            } else {
+                // Remove only the captured IDs: neither a later group nor another section is affected.
+                if (section.applyRecognition(batch, result.getCandidates().get(0).getText())) {
+                    save(); recognitionStatus = "Offline recognition ready";
+                    committed = true;
+                } else recognitionStatus = "Ink changed; preserved for another recognition attempt";
+            }
+            changed(); if (committed && completion != null) completion.run();
+        }).addOnFailureListener(e -> {
+            recognizing = false; recognitionStatus = "Recognition failed. Your ink is kept; tap Save ink to retry.";
+            changed();
+        });
+    }
+}

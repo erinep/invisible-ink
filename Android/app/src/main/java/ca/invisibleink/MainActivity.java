@@ -1,32 +1,338 @@
 package ca.invisibleink;
 
 import android.app.Activity;
-import android.os.Bundle;
+import android.app.AlertDialog;
+import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
+import java.text.DateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
 
-/** Initial tablet shell; pen capture and recovery are the next milestone. */
+/** Native tablet writing desk; files and recognition are owned by InkApplication. */
 public final class MainActivity extends Activity {
+    private InkApplication app;
+    private Notebook.Book book;
+    private Notebook.Section section;
+    private InkView ink;
+    private CursorEditor editor;
+    private TextView status, heading, dates;
+    private LinearLayout root, writingArea;
+    private String mode = "Write";
+    private boolean libraryScreen = true, updating;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private long lastStroke;
+    private int capturedAnchor;
+    private long capturedStart;
+    private final Runnable autosave = () -> app.save();
+    private final Runnable autoRecognize = this::tryAutoRecognition;
+    private void tryAutoRecognition() {
+        if (app.unsaved()) {
+            if (app.saveError == null && !isDestroyed()) handler.postDelayed(autoRecognize, 100);
+            return;
+        }
+        if (!isDestroyed() && !libraryScreen && !book.manual && ink != null && !ink.isWriting()
+                && SystemClock.uptimeMillis() - lastStroke >= 1400) recognize(false);
+    }
+
     @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(Color.rgb(246, 238, 220));
-        int padding = Math.round(24 * getResources().getDisplayMetrics().density);
-        page.setPadding(padding, padding, padding, padding);
-        TextView title = new TextView(this);
-        title.setText("Invisible Ink");
-        title.setTextSize(28);
-        title.setTextColor(Color.rgb(57, 46, 37));
-        page.addView(title);
-        TextView status = new TextView(this);
-        status.setText("Pen input preview · handwriting is not saved yet");
-        status.setTextSize(16);
-        status.setGravity(Gravity.CENTER);
-        page.addView(status);
-        page.addView(new InkView(this), new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(page);
+        super.onCreate(state); app = (InkApplication)getApplication();
+        if (state != null) { mode = state.getString("mode", "Write"); libraryScreen = state.getBoolean("library", true); }
+        if (app.loadError != null) {
+            TextView error = label(app.loadError, 20); error.setPadding(dp(24), dp(24), dp(24), dp(24));
+            setContentView(error); return;
+        }
+        app.listener = this::refresh;
+        if (libraryScreen) showLibrary(); else showBook();
+    }
+    private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private TextView label(String text, int size) {
+        TextView view = new TextView(this); view.setText(text); view.setTextSize(size);
+        view.setTextColor(Color.rgb(57, 46, 37)); return view;
+    }
+    private Button button(String text, Runnable action) {
+        Button button = new Button(this); button.setText(text); button.setAllCaps(false);
+        button.setMinHeight(dp(48)); button.setOnClickListener(v -> action.run()); return button;
+    }
+    private LinearLayout row() {
+        LinearLayout row = new LinearLayout(this); row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL); return row;
+    }
+    private void scrollRow(LinearLayout parent, LinearLayout row) {
+        HorizontalScrollView scroll = new HorizontalScrollView(this); scroll.setHorizontalScrollBarEnabled(false);
+        scroll.addView(row); parent.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
+    }
+    private void base() {
+        if (ink != null) { ink.finishPartial(); ink.seal(); }
+        handler.removeCallbacks(autoRecognize);
+        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(246, 238, 220)); root.setPadding(dp(12), dp(8), dp(12), dp(8));
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                v.setPadding(dp(12) + bars.left, dp(8) + bars.top, dp(12) + bars.right, dp(8) + bars.bottom);
+            }
+            return insets;
+        });
+        ink = null; editor = null; status = null; heading = null; dates = null;
+        setContentView(root);
+    }
+    private void showLibrary() {
+        base(); libraryScreen = true;
+        root.addView(label("Invisible Ink", 30));
+        root.addView(label("Your private writing library", 16));
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout books = new LinearLayout(this); books.setOrientation(LinearLayout.VERTICAL);
+        for (Notebook.Book item : app.library.books)
+            books.addView(button(item.title, () -> { app.library.selectedBook = item.id; app.save(); showBook(); }));
+        scroll.addView(books); root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(button("+ New book", () -> prompt("New book", "", value -> {
+            Notebook.Book added = new Notebook.Book(); added.title = value; added.selected();
+            app.library.books.add(added); app.library.selectedBook = added.id; app.save(); showBook();
+        })));
+        status = label("", 14); root.addView(status); refresh();
+    }
+    private void showBook() {
+        base(); libraryScreen = false; book = app.library.selected(); section = book.selected();
+        LinearLayout navigation = row();
+        navigation.addView(button("‹ Library", () -> { saveNow(); showLibrary(); }));
+        navigation.addView(button(book.title + " ▾", this::bookMenu));
+        navigation.addView(button("Sections ▾", this::chooseSection));
+        navigation.addView(button("+ Section", () -> {
+            saveNow(); Notebook.Section added = new Notebook.Section(); book.sections.add(added);
+            book.selectedSection = added.id; app.save(); showBook();
+        }));
+        scrollRow(root, navigation);
+        heading = label("", 20); root.addView(heading);
+        writingArea = new LinearLayout(this); writingArea.setOrientation(LinearLayout.VERTICAL);
+        root.addView(writingArea, new LinearLayout.LayoutParams(-1, 0, 1));
+        dates = label("", 12); dates.setPadding(dp(12), 0, dp(12), 0);
+        writingArea.addView(dates);
+        updating = true;
+        editor = new CursorEditor(); editor.setTextSize(20); editor.setTypeface(Typeface.SERIF);
+        editor.setGravity(Gravity.TOP | Gravity.START); editor.setPadding(dp(16), dp(12), dp(16), dp(12));
+        editor.setBackgroundColor(Color.rgb(250, 245, 231));
+        editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        editor.setText(section.text); editor.setSelection(Math.min(section.caret, section.text.length()));
+        updating = false;
+        if (android.os.Build.VERSION.SDK_INT >= 34) editor.setAutoHandwritingEnabled(false);
+        editor.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (updating) return;
+                section.replace(start, before, s.subSequence(start, start + count).toString(), System.currentTimeMillis());
+                if (ink != null) ink.seal();
+                handler.removeCallbacks(autosave); handler.postDelayed(autosave, 400);
+            }
+            @Override public void afterTextChanged(Editable s) { }
+        });
+        writingArea.addView(editor, new LinearLayout.LayoutParams(-1, 0, 1));
+        ink = new InkView(this); writingArea.addView(ink, new LinearLayout.LayoutParams(-1, 0, 1));
+        ink.bind(section, new InkView.Listener() {
+            public String begin() {
+                handler.removeCallbacks(autoRecognize);
+                capturedAnchor = editor.getSelectionStart() < 0 ? section.caret : editor.getSelectionStart();
+                capturedStart = System.currentTimeMillis();
+                return Notebook.id();
+            }
+            public void completed(String id, Notebook.Stroke stroke) {
+                Notebook.Group group = section.findGroup(id);
+                if (group == null) {
+                    group = new Notebook.Group(); group.id = id; group.anchor = capturedAnchor;
+                    group.started = capturedStart; section.pending.add(group);
+                }
+                group.strokes.add(stroke); group.ended = System.currentTimeMillis();
+                section.caret = Math.max(0, editor.getSelectionStart());
+                lastStroke = SystemClock.uptimeMillis(); app.save();
+                handler.removeCallbacks(autoRecognize);
+                if (!book.manual) handler.postDelayed(autoRecognize, Math.max(1500, book.idleMillis));
+            }
+            public void settled() { /* Recognition has its own minimum pause for whole words. */ }
+            public void eraser() { eraseLast(); }
+            public boolean canFade() { return !app.unsaved() && app.saveError == null; }
+        });
+        ink.timing(book.idleMillis, book.fadeMillis, book.manual);
+        LinearLayout controls = row();
+        for (String name : new String[]{"Write", "Mix", "Read"})
+            controls.addView(button(name, () -> { mode = name; applyMode(); }));
+        controls.addView(button("Save ink", () -> recognize(true)));
+        controls.addView(button("Paragraph", () -> {
+            int at = Math.max(0, editor.getSelectionStart());
+            editor.getText().insert(at, "\n"); app.save();
+        }));
+        controls.addView(button("Undo ink", this::eraseLast));
+        controls.addView(button("Settings", this::settings));
+        scrollRow(root, controls);
+        status = label("", 13); status.setPadding(dp(6), dp(4), dp(6), 0); root.addView(status);
+        applyMode(); refresh();
+    }
+    private void applyMode() {
+        if (ink == null) return;
+        ink.finishPartial(); ink.seal();
+        editor.setVisibility(mode.equals("Write") ? View.GONE : View.VISIBLE);
+        dates.setVisibility(mode.equals("Write") ? View.GONE : View.VISIBLE);
+        ink.setVisibility(mode.equals("Read") ? View.GONE : View.VISIBLE);
+        ((LinearLayout.LayoutParams)editor.getLayoutParams()).weight = mode.equals("Mix") ? 2 : 1;
+        writingArea.requestLayout();
+    }
+    private void refresh() {
+        if (isDestroyed() || status == null) return;
+        String saving = app.saveError != null ? app.saveError : app.unsaved() ? "Saving…" : "Saved on this tablet";
+        String pending = section != null && !libraryScreen ? getResources().getQuantityString(
+                R.plurals.pending_status, section.pending.size(), section.pending.size()) : "";
+        status.setText(getString(R.string.desk_status, saving, app.recognitionStatus, pending));
+        if (libraryScreen || editor == null) return;
+        heading.setText(section.title.isEmpty() ? "Untitled section" : section.title);
+        if (!editor.getText().toString().equals(section.text)) {
+            updating = true; editor.setText(section.text);
+            editor.setSelection(Math.min(section.caret, section.text.length())); updating = false;
+        }
+        String dateText = "";
+        if (!section.entries.isEmpty()) {
+            Notebook.Entry first = section.entries.get(0), last = section.entries.get(section.entries.size() - 1);
+            DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
+            dateText = format.format(new Date(first.started)) + " – " + format.format(new Date(last.ended));
+        }
+        dates.setText(dateText); ink.syncPending();
+    }
+    private void recognize(boolean explicit) {
+        if (ink == null || ink.isWriting()) return;
+        ink.seal();
+        if (!app.ready) { if (explicit) settings(); return; }
+        Notebook.Section destination = section;
+        long inputAtRequest = lastStroke;
+        app.recognize(destination, () -> {
+            if (!isDestroyed() && !libraryScreen && ink != null && !destination.pending.isEmpty()
+                    && destination == section && !ink.isWriting() && inputAtRequest == lastStroke
+                    && (explicit || !book.manual)) recognize(explicit);
+        });
+    }
+    private void eraseLast() {
+        if (app.recognizing) return;
+        ink.finishPartial(); ink.seal();
+        if (section.pending.isEmpty()) return;
+        Notebook.Group group = section.pending.get(section.pending.size() - 1);
+        group.strokes.remove(group.strokes.size() - 1);
+        if (group.strokes.isEmpty()) section.pending.remove(group);
+        app.save(); showBook();
+    }
+    private void prompt(String title, String initial, java.util.function.Consumer<String> action) {
+        EditText input = new EditText(this); input.setSingleLine(true); input.setText(initial);
+        input.setSelectAllOnFocus(true);
+        new AlertDialog.Builder(this).setTitle(title).setView(input).setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (d, which) -> {
+                    String value = input.getText().toString().trim(); if (!value.isEmpty()) action.accept(value);
+                }).show();
+    }
+    private void chooseSection() {
+        List<Notebook.Section> active = new ArrayList<>(); List<String> names = new ArrayList<>();
+        for (Notebook.Section s : book.sections) if (!s.trashed) {
+            active.add(s); names.add(active.size() + ". " + (s.title.isEmpty() ? "Untitled section" : s.title));
+        }
+        new AlertDialog.Builder(this).setTitle("Sections").setItems(names.toArray(new String[0]), (d, i) -> {
+            saveNow(); book.selectedSection = active.get(i).id; app.save(); showBook();
+        }).setNegativeButton("Cancel", null).show();
+    }
+    private void bookMenu() {
+        new AlertDialog.Builder(this).setTitle(book.title)
+                .setItems(new String[]{"Rename book", "Title this section", "Move section to trash", "Restore section", "Export section text"}, (d, i) -> {
+                    if (i == 0) prompt("Book name", book.title, value -> { book.title = value; app.save(); showBook(); });
+                    if (i == 1) prompt("Section title", section.title, value -> { section.title = value; app.save(); refresh(); });
+                    if (i == 2) {
+                        saveNow(); section.trashed = true; book.selectedSection = ""; book.selected(); app.save(); showBook();
+                    }
+                    if (i == 3) restoreSection();
+                    if (i == 4) {
+                        Intent intent = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(Intent.EXTRA_SUBJECT, section.title).putExtra(Intent.EXTRA_TEXT, section.text);
+                        startActivity(Intent.createChooser(intent, "Export section text"));
+                    }
+                }).show();
+    }
+    private void restoreSection() {
+        List<Notebook.Section> trashed = new ArrayList<>(); List<String> names = new ArrayList<>();
+        for (Notebook.Section s : book.sections) if (s.trashed) {
+            trashed.add(s); names.add(s.title.isEmpty() ? "Untitled section" : s.title);
+        }
+        new AlertDialog.Builder(this).setTitle("Restore section")
+                .setItems(names.toArray(new String[0]), (d, i) -> {
+                    trashed.get(i).trashed = false; app.save(); showBook();
+                }).setNegativeButton("Close", null).show();
+    }
+    private void settings() {
+        LinearLayout settings = new LinearLayout(this); settings.setOrientation(LinearLayout.VERTICAL);
+        settings.setPadding(dp(20), dp(4), dp(20), dp(8));
+        CheckBox manual = new CheckBox(this); manual.setText(R.string.manual_mode);
+        manual.setChecked(book.manual); settings.addView(manual);
+        manual.setOnCheckedChangeListener((v, checked) -> {
+            ink.finishPartial(); ink.seal(); book.manual = checked;
+            ink.timing(book.idleMillis, book.fadeMillis, checked);
+            handler.removeCallbacks(autoRecognize); app.save();
+        });
+        slider(settings, "Idle delay", book.idleMillis, value -> {
+            book.idleMillis = value; ink.timing(value, book.fadeMillis, book.manual); app.save();
+        });
+        slider(settings, "Fade duration", book.fadeMillis, value -> {
+            book.fadeMillis = value; ink.timing(book.idleMillis, value, book.manual); app.save();
+        });
+        settings.addView(label("English recognition runs on this tablet after a one-time model download. Handwriting is retained if recognition fails.", 14));
+        settings.addView(button(app.ready ? "English model installed" : "Download English model", app::downloadModel));
+        settings.addView(button("Retry saving", app::save));
+        new AlertDialog.Builder(this).setTitle("Writing settings").setView(settings).setPositiveButton("Done", null).show();
+    }
+    private void slider(LinearLayout parent, String name, long value, java.util.function.LongConsumer changed) {
+        TextView label = label(String.format(Locale.CANADA, "%s: %.1f s", name, value / 1000.0), 16);
+        parent.addView(label); SeekBar slider = new SeekBar(this); slider.setMax(50); slider.setProgress((int)value / 100);
+        parent.addView(slider); slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar, int progress, boolean user) {
+                label.setText(String.format(Locale.CANADA, "%s: %.1f s", name, progress / 10.0));
+            }
+            public void onStartTrackingTouch(SeekBar bar) { }
+            public void onStopTrackingTouch(SeekBar bar) { changed.accept(bar.getProgress() * 100L); }
+        });
+    }
+    private void saveNow() {
+        handler.removeCallbacks(autosave);
+        if (ink != null) { ink.finishPartial(); ink.seal(); }
+        app.save();
+    }
+    @Override protected void onPause() { if (app.library != null) saveNow(); super.onPause(); }
+    @Override protected void onSaveInstanceState(Bundle out) {
+        out.putString("mode", mode); out.putBoolean("library", libraryScreen); super.onSaveInstanceState(out);
+    }
+    @Override protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null); app.listener = null; super.onDestroy();
+    }
+    // This Activity uses the platform Material theme, not AppCompat's tinting delegates.
+    @android.annotation.SuppressLint("AppCompatCustomView")
+    private final class CursorEditor extends EditText {
+        CursorEditor() { super(MainActivity.this); }
+        @Override protected void onSelectionChanged(int start, int end) {
+            super.onSelectionChanged(start, end);
+            if (!updating && section != null) {
+                section.caret = Math.max(0, start);
+                if (ink != null && !ink.isWriting()) ink.seal();
+            }
+        }
     }
 }

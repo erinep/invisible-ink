@@ -1,5 +1,9 @@
 # Invisible Ink
 
+Android tablet development is on the `android` branch, in [Android](Android/README.md).
+See [the Android plan](ANDROID_PLAN.md) for progress and remaining work. The Windows
+app below remains separate.
+
 A local Windows writing desk: warm paper, pressure-sensitive pen strokes, an inkwell, and words that slowly sink out of sight. Choose a book from your private library, then write in its chapter or section tabs. **Write** lets you write; **Read** brings that section back with dates quietly in the margin.
 
 ## Open the app
