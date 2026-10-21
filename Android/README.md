@@ -28,8 +28,7 @@ tests reset their test library and must not be run on a tablet containing real w
 Create a named book from the library. Its optional first-page name defaults to
 First page. Existing books, including untitled ones, are preserved.
 
-Freehand provides the pen surface and a short excerpt of surrounding text, insertion
-marker and inline paragraph marks. Preview paragraph marks are not part of stored text.
+Freehand provides the pen surface and a short excerpt of preceding text with inline paragraph marks. The preview has no cursor marker or following text; it disappears when nothing precedes the insertion point. Preview paragraph marks are not part of stored text.
 A real switch between Freehand and Type labels changes modes. Type shows full editable prose: select a location or fix words there, then return
 to Freehand to continue at that cursor. The Android Mix mode has been removed.
 
@@ -121,3 +120,5 @@ paper/font options remain outside this foundation pass.
 The bottom bar now uses accessible icon buttons (long press for labels). The clock opens Idle/Fade sliders directly above the bar; the pen opens width presets and colour swatches in the same attached panel. Tap the icon again or × to close. Essential actions stay visible without horizontal scrolling, including in portrait with Pages open.
 
 Type mode uses double-spaced serif text and manuscript margins, without visible timestamps. Stored writing timestamps are retained. Freehand keeps the excerpt and pen surface.
+
+Use the centred down-chevron above the controls to collapse them and close any adjustment panel. The compact strip retains Freehand / Type and an up-chevron to restore controls. Manual settle retains its action and warning. Collapse state survives page changes and rotation; save errors remain visible.

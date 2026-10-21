@@ -318,7 +318,17 @@ public class DeviceSmokeTest {
             try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"bottom-write-controls.png"))) {
                 assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,stream));
             }
-            preview.recycle();
+            preview.recycle();click("Collapse controls");
+            scenario.recreate();scenario.onActivity(activity -> {
+                View root=activity.getWindow().getDecorView();assertTrue(button(root,"Expand controls").isShown());
+                assertEquals(View.GONE,button(root,"Undo").getVisibility());assertTrue(button(root,"Settle ink").isShown());
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(300);
+            Bitmap collapsed=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"collapsed-controls.png"))) {
+                assertTrue(collapsed.compress(Bitmap.CompressFormat.PNG,100,stream));
+            }
+            collapsed.recycle();click("Expand controls");
         }
         await(() -> !app().unsaved(),10000);
         Notebook.Section saved=new NotebookStore(app().getFilesDir()).read().selected().selected();

@@ -430,3 +430,14 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   control to the far-left main header so it can reopen the sidebar; Notebooks Back
   remains visible. Reopening returns the toggle to Pages. Rotation state retained.
 - Build/lint and 52 JVM checks passed, including sidebar collapse/reopen and Back visibility. Native instrumentation not rerun for this layout-only move. Installed successfully on R52NB0BKGZK and opened with app data retained.
+
+
+### October 21 — collapsible controls and preceding-only preview
+- Added centred down-chevron to collapse controls and their open panel. Compact
+  footer keeps Freehand/Type and an up-chevron; Manual settle action/warning stay
+  available. Healthy status text hides, while save errors remain visible. Seals
+  partial ink before resize. Collapsed state survives page switches/recreation.
+- Freehand excerpt now shows only up to 100 preceding Unicode code points, with
+  existing preview paragraph marks and no synthetic cursor or following text.
+  Empty preceding context hides the preview; stored prose/anchors are unchanged.
+- Build/lint and 52 JVM checks passed. Full isolated emulator suite OK (13 tests), including collapse across recreation, Manual action retention, expansion, ink recovery, sidebar gestures and keyboard layout. Inspected collapsed-controls.png and preceding-preview.png. Installed successfully on R52NB0BKGZK and opened with data retained; physical pen feel not claimed.

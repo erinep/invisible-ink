@@ -54,6 +54,12 @@ public class AndroidWorkflowTest {
             mode(decor,"Read");assertFalse(timer.isShown());assertEquals(View.GONE,pen.getVisibility());assertEquals(View.GONE,save.getVisibility());
             mode(decor,"Write");assertEquals(View.VISIBLE,save.getVisibility());button(decor,"Timing").performClick();
             find(decor,android.widget.CheckBox.class).performClick();assertFalse(app().library.selected().manual);assertEquals(View.GONE,save.getVisibility());
+            find(decor,android.widget.CheckBox.class).performClick();button(decor,"Collapse controls").performClick();
+            assertFalse(timer.isShown());assertEquals(View.VISIBLE,save.getVisibility());assertEquals(View.GONE,pen.getVisibility());
+            controller.recreate();decor=controller.get().getWindow().getDecorView();
+            assertTrue(button(decor,"Expand controls").isShown());assertEquals(View.GONE,button(decor,"Undo").getVisibility());
+            mode(decor,"Read");assertEquals(View.GONE,button(decor,"Settle ink").getVisibility());
+            button(decor,"Expand controls").performClick();assertEquals(View.VISIBLE,button(decor,"Undo").getVisibility());
         }
     }
     private Bundle progress(float value) { Bundle bundle=new Bundle();bundle.putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,value);return bundle; }

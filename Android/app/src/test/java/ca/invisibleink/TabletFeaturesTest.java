@@ -48,14 +48,15 @@ public class TabletFeaturesTest {
     }
     @Test public void excerptTracksInsertionPointWithoutChangingTextOrSplittingEmoji() {
         String text = "Before 🖋 after";
-        assertEquals("Before 🖋 ▏ after", TextExcerpt.around(text, 9));
+        assertEquals("Before 🖋", TextExcerpt.around(text, 9));
         String split = TextExcerpt.around(text, 8);
-        assertTrue(split.contains("🖋"));
+        assertEquals("Before ",split);
         String longText = new String(new char[300]).replace('\0', 'a');
         assertTrue(TextExcerpt.around(longText, 150).startsWith("…"));
-        assertTrue(TextExcerpt.around(longText, 150).endsWith("…"));
+        assertFalse(TextExcerpt.around(longText,150).contains("▏"));
+        assertEquals("",TextExcerpt.around(text,0));
         assertEquals("Before 🖋 after", text);
-        assertFalse(TextExcerpt.around("", 100).isEmpty());
+        assertTrue(TextExcerpt.around("", 100).isEmpty());
     }
     @Test public void paragraphKeepsEarlierInkBeforeBreakAndLaterInkAfterIt() throws Exception {
         Notebook.Section section = new Notebook.Section(); section.text = "Start"; section.caret = 5;

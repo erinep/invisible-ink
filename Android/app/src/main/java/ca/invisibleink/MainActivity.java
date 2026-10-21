@@ -53,7 +53,10 @@ public final class MainActivity extends Activity {
     private android.widget.Switch modeToggle;
     private TextView writeModeLabel, readModeLabel;
     private final List<View> writeControls=new ArrayList<>();
-    private LinearLayout adjustmentTray;
+    private LinearLayout adjustmentTray,collapseHandle;
+    private Button expandControls;
+    private boolean controlsCollapsed;
+    private final List<View> secondaryControls=new ArrayList<>();
     private Button settleControl;
     private TextView manualWarning;
     private String adjustment="";
@@ -78,7 +81,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state); app = (InkApplication)getApplication();
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
-        if (state != null) { mode = state.getString("mode", "Write"); libraryScreen = state.getBoolean("library", true); pagesVisible=state.getBoolean("pagesVisible",true); }
+        if (state != null) { mode = state.getString("mode", "Write"); libraryScreen = state.getBoolean("library", true); pagesVisible=state.getBoolean("pagesVisible",true);controlsCollapsed=state.getBoolean("controlsCollapsed",false); }
         if (!mode.equals("Write") && !mode.equals("Read")) mode = "Write";
         if (app.loadError != null) {
             TextView error = label(app.loadError, 20); error.setPadding(dp(24), dp(24), dp(24), dp(24));
@@ -114,7 +117,7 @@ public final class MainActivity extends Activity {
         if (ink != null) { ink.finishPartial(); ink.seal(); }
         handler.removeCallbacks(autoRecognize);
         clearDropMarker(null);
-        modeToggle = null; settleControl=null;manualWarning=null; adjustmentTray=null; adjustment=""; writeControls.clear(); sectionTabs = null; tabScroll = null;
+        modeToggle = null;collapseHandle=null;expandControls=null;secondaryControls.clear(); settleControl=null;manualWarning=null; adjustmentTray=null; adjustment=""; writeControls.clear(); sectionTabs = null; tabScroll = null;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(colors.desk); root.setPadding(dp(12), dp(8), dp(12), dp(8));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -267,11 +270,13 @@ public final class MainActivity extends Activity {
         modeControl.addView(writeModeLabel);modeControl.addView(modeToggle);modeControl.addView(readModeLabel);controls.addView(modeControl);
         controls.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         settleControl=addTool(controls,"Settle ink","settle",() -> recognize(true),true);
-        addTool(controls,"Undo","undo",() -> undo(false),false);
-        addTool(controls,"Redo","redo",() -> undo(true),false);
-        addTool(controls,"+ Paragraph","paragraph",this::newParagraph,true);
-        addTool(controls,"Timing","time",() -> showAdjustment("Timing"),true);
-        addTool(controls,"Pen options","pen",() -> showAdjustment("Pen"),true);
+        secondaryControls.add(addTool(controls,"Undo","undo",() -> undo(false),false));
+        secondaryControls.add(addTool(controls,"Redo","redo",() -> undo(true),false));
+        secondaryControls.add(addTool(controls,"+ Paragraph","paragraph",this::newParagraph,true));
+        secondaryControls.add(addTool(controls,"Timing","time",() -> showAdjustment("Timing"),true));
+        secondaryControls.add(addTool(controls,"Pen options","pen",() -> showAdjustment("Pen"),true));
+        expandControls=tabControl("⌃",() -> setControlsCollapsed(false));expandControls.setContentDescription("Expand controls");expandControls.setTooltipText("Expand controls");
+        controls.addView(expandControls,new LinearLayout.LayoutParams(dp(48),dp(48)));
         controls.setPadding(dp(4),0,dp(4),0);
         android.graphics.drawable.GradientDrawable bar=new android.graphics.drawable.GradientDrawable();
         bar.setColor(colors.button);bar.setCornerRadius(dp(18));controls.setBackground(bar);
@@ -280,6 +285,9 @@ public final class MainActivity extends Activity {
         adjustmentTray.setVisibility(View.GONE);root.addView(adjustmentTray,new LinearLayout.LayoutParams(-1,-2));
         manualWarning=label("Auto settle disabled · Tap Settle ink when ready",12);
         manualWarning.setPadding(dp(8),dp(4),dp(8),dp(4));root.addView(manualWarning);
+        collapseHandle=row();collapseHandle.setGravity(Gravity.CENTER);
+        Button collapse=tabControl("⌄",() -> setControlsCollapsed(true));collapse.setContentDescription("Collapse controls");collapse.setTooltipText("Collapse controls");
+        collapseHandle.addView(collapse,new LinearLayout.LayoutParams(dp(96),dp(32)));root.addView(collapseHandle,new LinearLayout.LayoutParams(-1,dp(32)));
         root.addView(controls,new LinearLayout.LayoutParams(-1,dp(52)));
         status=label("",12);status.setPadding(dp(8),dp(4),dp(8),0);root.addView(status);
         applyMode(); refresh();
@@ -293,7 +301,7 @@ public final class MainActivity extends Activity {
         }
         for(View control:writeControls)control.setVisibility(mode.equals("Write")?View.VISIBLE:View.GONE);
         if(mode.equals("Read"))closeAdjustment();
-        updateManualControls();
+        updateManualControls();updateControlBar();
         ink.finishPartial(); ink.seal();
         editor.setVisibility(mode.equals("Write") ? View.GONE : View.VISIBLE);
         updateChrome();
@@ -307,6 +315,16 @@ public final class MainActivity extends Activity {
         }
         renderStyles();
         writingArea.requestLayout();
+    }
+    private void setControlsCollapsed(boolean collapsed) {
+        ink.finishPartial();ink.seal();controlsCollapsed=collapsed;if(collapsed)closeAdjustment();updateControlBar();
+    }
+    private void updateControlBar() {
+        if(collapseHandle==null)return;
+        collapseHandle.setVisibility(controlsCollapsed?View.GONE:View.VISIBLE);
+        expandControls.setVisibility(controlsCollapsed?View.VISIBLE:View.GONE);
+        for(View control:secondaryControls)control.setVisibility(controlsCollapsed||(writeControls.contains(control)&&!mode.equals("Write"))?View.GONE:View.VISIBLE);
+        if(status!=null)status.setVisibility(controlsCollapsed&&app.saveError==null?View.GONE:View.VISIBLE);
     }
     private Button addTool(LinearLayout row,String name,String icon,Runnable action,boolean writeOnly) {
         Button control=button("",action);control.setContentDescription(name);control.setTooltipText(name.equals("+ Paragraph")?"New paragraph":name);
@@ -407,6 +425,7 @@ public final class MainActivity extends Activity {
         String pending = section != null && !libraryScreen ? getResources().getQuantityString(
                 R.plurals.pending_status, section.pending.size(), section.pending.size()) : "";
         status.setText(getString(R.string.desk_status, saving, app.recognitionStatus, pending));
+        updateControlBar();
         if (libraryScreen || editor == null) return;
         heading.setText(section.title.isEmpty() ? "Untitled page" : section.title);
         if (sectionTabs != null) for (int i = 0; i < sectionTabs.getChildCount(); i++) {
@@ -425,8 +444,10 @@ public final class MainActivity extends Activity {
         ink.syncPending(); renderStyles();  updateExcerpt();
     }
     private void updateExcerpt() {
-        if (excerpt != null && section != null) excerpt.setText(getString(R.string.write_excerpt,
-                TextExcerpt.around(section.text, section.caret)));
+        if (excerpt != null && section != null) {
+            String preview=TextExcerpt.around(section.text,section.caret);excerpt.setText(preview);
+            excerpt.setVisibility(mode.equals("Write")&&!preview.isEmpty()?View.VISIBLE:View.GONE);
+        }
     }
     private void newParagraph() {
         ink.finishPartial(); ink.seal();
@@ -858,7 +879,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onPause() { if (app.library != null) saveNow(); super.onPause(); }
     @Override protected void onSaveInstanceState(Bundle out) {
-        out.putBoolean("pagesVisible",pagesVisible);out.putString("mode", mode); out.putBoolean("library", libraryScreen); super.onSaveInstanceState(out);
+        out.putBoolean("controlsCollapsed",controlsCollapsed);out.putBoolean("pagesVisible",pagesVisible);out.putString("mode", mode); out.putBoolean("library", libraryScreen); super.onSaveInstanceState(out);
     }
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null); app.listener = null; super.onDestroy();
