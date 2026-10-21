@@ -24,6 +24,21 @@ public class InkApplication extends Application {
     public boolean transferring;
     public boolean ready, downloading, recognizing;
     public Runnable listener;
+    private final java.util.Map<String, SectionHistory> histories = new java.util.HashMap<>();
+    private final java.util.Set<String> pausedRecognition = new java.util.HashSet<>();
+    public SectionHistory history(Notebook.Section section) {
+        return histories.computeIfAbsent(section.id, id -> new SectionHistory());
+    }
+    public boolean recognitionPaused(Notebook.Section section) { return pausedRecognition.contains(section.id); }
+    public void resumeRecognition(Notebook.Section section) { pausedRecognition.remove(section.id); }
+    public void record(Notebook.Section before, Notebook.Section after, String label, boolean coalesce) {
+        history(after).record(before, after, label, android.os.SystemClock.uptimeMillis(), coalesce);
+    }
+    public String undo(Notebook.Section section, boolean redo) {
+        String label = redo ? history(section).redo(section) : history(section).undo(section);
+        if (!label.isEmpty()) { pausedRecognition.add(section.id); save(); }
+        return label;
+    }
     private NotebookStore store;
     private final ExecutorService disk = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -127,6 +142,7 @@ public class InkApplication extends Application {
             if (group.anchor != target) break;
             batch.add(group.copy());
         }
+        final long generation = history(section).generation();
         Ink.Builder ink = Ink.builder();
         for (Notebook.Group group : batch) for (Notebook.Stroke stroke : group.strokes) {
             Ink.Stroke.Builder s = Ink.Stroke.builder();
@@ -137,11 +153,15 @@ public class InkApplication extends Application {
         recognizer.recognize(ink.build()).addOnSuccessListener(result -> {
             recognizing = false;
             boolean committed = false;
-            if (result.getCandidates().isEmpty() || result.getCandidates().get(0).getText().trim().isEmpty()) {
+            Notebook.Section before = section.copy();
+            if (generation != history(section).generation()) {
+                recognitionStatus = "Edit restored; tap Save ink when ready";
+            } else if (result.getCandidates().isEmpty() || result.getCandidates().get(0).getText().trim().isEmpty()) {
                 recognitionStatus = "No words found. Your ink is kept; try Save ink again.";
             } else {
                 // Remove only the captured IDs: neither a later group nor another section is affected.
                 if (section.applyRecognition(batch, result.getCandidates().get(0).getText())) {
+                    record(before, section, "Recognition", false);
                     save(); recognitionStatus = "Offline recognition ready";
                     committed = true;
                 } else recognitionStatus = "Ink changed; preserved for another recognition attempt";

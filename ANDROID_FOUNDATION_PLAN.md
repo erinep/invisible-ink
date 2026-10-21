@@ -86,3 +86,22 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   or new handwriting. Reload InkView layers for restored ink; syncPending only removes
   layers. Keep Application-owned per-section histories across recreation. Add integration
   and native tests before marking milestone 1 complete. Then proceed through 2–5.
+
+### 00:45 Toronto checkpoint — October 21
+
+- Integrated shared Undo / Redo controls for typing, paragraph insertion, pen strokes,
+  eraser removal and recognition. Per-section history lives in InkApplication across
+  Activity recreation and switching sections; it is session-only, not durable history.
+- Undo/redo changes a generation token. Async recognition checks its captured token
+  before applying, so an outstanding result cannot overwrite restored content.
+- History restores pause automatic recognition until new handwriting or explicit
+  Save ink. InkView now rebuilds restored layers, including after recreation, rather
+  than immediately fading the restored handwriting. Existing text/date metadata and
+  raw pressure/anchors are restored together, without reverting section names/trash.
+- Added Activity integration coverage: typed text, recreation/redo, paragraph undo,
+  recognition undo restoring raw ink and redo restoring text. Build-Android.ps1 -Verify
+  passed after final changes (38 JVM/Robolectric tests, build and lint).
+- No native emulator checks or physical checks this run. Milestone 1 remains unchecked
+  pending native undo/redo + recognition-race checks. Next: those native checks,
+  then coherent navigation/creation and Write/Read simplification (milestones 2–3).
+  Preserve existing transfer code/tests while hiding transfer UI; no export feature work.

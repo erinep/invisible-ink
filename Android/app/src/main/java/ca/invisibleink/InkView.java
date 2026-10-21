@@ -93,6 +93,9 @@ public final class InkView extends View {
         }
         invalidate();
     }
+    public void reloadPending() {
+        removeCallbacks(settle); currentGroup = null; clearLayers(); restore(); invalidate();
+    }
     public void syncPending() {
         if (section == null) return;
         Iterator<Layer> iterator = layers.iterator();

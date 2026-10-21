@@ -55,7 +55,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (!isDestroyed() && !libraryScreen && !book.manual && ink != null && !ink.isWriting()
-                && SystemClock.uptimeMillis() - lastStroke >= 1400) recognize(false);
+                && !app.recognitionPaused(section) && SystemClock.uptimeMillis() - lastStroke >= 1400) recognize(false);
     }
 
     @Override public void onCreate(Bundle state) {
@@ -168,9 +168,12 @@ public final class MainActivity extends Activity {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
                 if (updating) return;
+                Notebook.Section beforeEdit = section.copy();
                 String inserted = s.subSequence(start, start + count).toString();
                 if (inserted.equals("\n")) section.paragraph(start, before, System.currentTimeMillis());
                 else section.replace(start, before, inserted, System.currentTimeMillis());
+                app.record(beforeEdit, section, inserted.equals("\n") ? "Paragraph" : "Typing",
+                        !inserted.equals("\n") && count <= 1 && before <= 1);
                 updateExcerpt();
                 if (ink != null) ink.seal();
                 handler.removeCallbacks(autosave); handler.postDelayed(autosave, 400);
@@ -187,6 +190,7 @@ public final class MainActivity extends Activity {
                 return Notebook.id();
             }
             public void completed(String id, Notebook.Stroke stroke) {
+                Notebook.Section beforeEdit = section.copy();
                 Notebook.Group group = section.findGroup(id);
                 if (group == null) {
                     group = new Notebook.Group(); group.id = id; group.anchor = capturedAnchor;
@@ -194,6 +198,8 @@ public final class MainActivity extends Activity {
                 }
                 group.strokes.add(stroke); group.ended = System.currentTimeMillis();
                 section.caret = Math.max(0, editor.getSelectionStart());
+                app.record(beforeEdit, section, "Handwriting", false);
+                app.resumeRecognition(section);
                 lastStroke = SystemClock.uptimeMillis(); app.save();
                 handler.removeCallbacks(autoRecognize);
                 if (!book.manual) handler.postDelayed(autoRecognize, Math.max(1500, book.idleMillis));
@@ -203,13 +209,15 @@ public final class MainActivity extends Activity {
             public boolean canFade() { return !app.unsaved() && app.saveError == null; }
         });
         ink.timing(book.idleMillis, book.fadeMillis, book.manual);
+        if (app.recognitionPaused(section)) ink.reloadPending();
         LinearLayout controls = row();
         for (String name : new String[]{"Write", "Mix", "Read"}) {
             Button choice = button(name, () -> { mode = name; applyMode(); });
             modeButtons.put(name, choice); controls.addView(choice);
         }
         controls.addView(button("Save ink", () -> recognize(true)));
-        controls.addView(button("Undo ink", this::eraseLast));
+        controls.addView(button("Undo", () -> undo(false)));
+        controls.addView(button("Redo", () -> undo(true)));
         controls.addView(button("Settings", this::settings));
         scrollRow(root, controls);
         status = label("", 13); status.setPadding(dp(6), dp(4), dp(6), 0);
@@ -269,7 +277,9 @@ public final class MainActivity extends Activity {
         int start = Math.max(0, Math.min(editor.getSelectionStart(), editor.getSelectionEnd()));
         int end = Math.max(start, Math.max(editor.getSelectionStart(), editor.getSelectionEnd()));
         handler.removeCallbacks(autosave);
+        Notebook.Section beforeEdit = section.copy();
         section.paragraph(start, end - start, System.currentTimeMillis());
+        app.record(beforeEdit, section, "Paragraph", false);
         refresh(); app.save();
         int number = TextExcerpt.paragraphNumber(section.text, section.caret);
         String message = getString(R.string.paragraph_started, number);
@@ -286,6 +296,8 @@ public final class MainActivity extends Activity {
         if (ink == null || ink.isWriting()) return;
         ink.seal();
         if (!app.ready) { if (explicit) settings(); return; }
+        if (explicit) app.resumeRecognition(section);
+        if (app.recognitionPaused(section)) return;
         Notebook.Section destination = section;
         long inputAtRequest = lastStroke;
         app.recognize(destination, () -> {
@@ -294,13 +306,24 @@ public final class MainActivity extends Activity {
                     && (explicit || !book.manual)) recognize(explicit);
         });
     }
+    private void undo(boolean redo) {
+        ink.finishPartial(); ink.seal();
+        handler.removeCallbacks(autoRecognize); handler.removeCallbacks(autosave);
+        String label = app.undo(section, redo);
+        ink.reloadPending(); refresh();
+        updating = true; editor.setSelection(Math.min(section.caret, section.text.length())); updating = false;
+        android.widget.Toast.makeText(this, label.isEmpty() ? "Nothing to " + (redo ? "redo" : "undo")
+                : (redo ? "Redid " : "Undid ") + label.toLowerCase(Locale.CANADA), android.widget.Toast.LENGTH_SHORT).show();
+    }
     private void eraseLast() {
         if (app.recognizing) return;
         ink.finishPartial(); ink.seal();
         if (section.pending.isEmpty()) return;
+        Notebook.Section beforeEdit = section.copy();
         Notebook.Group group = section.pending.get(section.pending.size() - 1);
         group.strokes.remove(group.strokes.size() - 1);
         if (group.strokes.isEmpty()) section.pending.remove(group);
+        app.record(beforeEdit, section, "Erase stroke", false);
         app.save(); showBook();
     }
     private void prompt(String title, String initial, java.util.function.Consumer<String> action) {

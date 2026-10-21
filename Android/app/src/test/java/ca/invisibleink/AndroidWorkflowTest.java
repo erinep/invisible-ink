@@ -66,6 +66,27 @@ public class AndroidWorkflowTest {
                 new MotionEvent.PointerCoords[]{c}, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_STYLUS, flags);
         view.onTouchEvent(event); event.recycle();
     }
+    @Test public void sharedUndoSurvivesRecreationAndPausesRestoredInk() {
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        View decor = controller.get().getWindow().getDecorView();
+        button(decor, "Untitled book").performClick(); button(decor, "Read").performClick();
+        EditText editor = find(decor, EditText.class); editor.setText("My words");
+        Notebook.Section section = app().library.selected().selected();
+        button(decor, "Undo").performClick(); assertEquals("",section.text);
+        assertTrue(app().recognitionPaused(section));
+        controller.recreate(); decor=controller.get().getWindow().getDecorView();
+        button(decor,"Redo").performClick(); assertEquals("My words",section.text);
+        button(decor,"+ Paragraph").performClick(); assertEquals("My words\n",section.text);
+        button(decor,"Undo").performClick(); assertEquals("My words",section.text);
+        Notebook.Section before=section.copy(); Notebook.Group group=new Notebook.Group(); group.anchor=section.caret;
+        group.strokes.add(new Notebook.Stroke(java.util.Collections.singletonList(new Notebook.Point(1,2,.7f,10))));
+        section.pending.add(group); app().record(before,section,"Handwriting",false);
+        before=section.copy(); section.recognize(group.id,"more"); app().record(before,section,"Recognition",false);
+        button(decor,"Undo").performClick(); assertEquals("My words",section.text);
+        assertEquals(group.id,section.pending.get(0).id); assertTrue(app().recognitionPaused(section));
+        button(decor,"Redo").performClick(); assertTrue(section.text.contains("more")); assertTrue(section.pending.isEmpty());
+        controller.pause().stop().destroy();
+    }
     @Test public void capturesPressureAndRejectsFingersAndCancellation() {
         Application context = app(); FrameLayout parent = new FrameLayout(context); InkView view = new InkView(context);
         parent.addView(view); view.layout(0, 0, 1000, 600);
