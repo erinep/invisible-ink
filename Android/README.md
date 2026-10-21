@@ -18,6 +18,13 @@ are unchanged; this is a local test build, not a Play Store release.
 
 ## Writing and navigation
 
+For direct USB testing, unlock the tablet and accept its USB debugging prompt.
+Run `./Update-Tablet.ps1` from the project root to build, replace the installed app
+with its data retained, and open it. With multiple devices, use `-Serial` to choose
+the physical tablet. `-Verify` adds desktop tests/lint; `-SkipBuild` installs the
+already-built APK. The helper never uninstalls or clears data. Native instrumentation
+tests reset their test library and must not be run on a tablet containing real writing.
+
 Create a named book from the library. Its optional first-section name defaults to
 First section. Existing books, including untitled ones, are preserved.
 
