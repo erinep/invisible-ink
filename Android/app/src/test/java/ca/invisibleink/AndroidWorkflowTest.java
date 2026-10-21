@@ -43,13 +43,17 @@ public class AndroidWorkflowTest {
             MainActivity activity=controller.get();View decor=activity.getWindow().getDecorView();
             button(decor,app().library.selected().title).performClick();
             decor.measure(View.MeasureSpec.makeMeasureSpec(800,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1280,View.MeasureSpec.EXACTLY));decor.layout(0,0,800,1280);
-            Button pen=button(decor,"Pen options");Button save=button(decor,"Save ink");
+            Button pen=button(decor,"Pen options");Button save=button(decor,"Settle ink");
             assertNotNull(pen);assertEquals(44,pen.getWidth());assertTrue(pen.getRight()<=((View)pen.getParent()).getWidth());
-            assertEquals("",save.getText().toString());button(decor,"Timing").performClick();
+            assertEquals("",save.getText().toString());assertEquals(View.GONE,save.getVisibility());button(decor,"Timing").performClick();
+            android.widget.CheckBox manual=find(decor,android.widget.CheckBox.class);assertNotNull(manual);manual.performClick();
+            assertTrue(app().library.selected().manual);assertEquals(View.VISIBLE,save.getVisibility());
             android.widget.SeekBar timer=find(decor,android.widget.SeekBar.class);assertNotNull(timer);assertTrue(timer.isShown());
             timer.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(),
                 progress(17));assertEquals(1700,app().library.selected().idleMillis);
-            mode(decor,"Read");assertFalse(timer.isShown());assertEquals(View.GONE,pen.getVisibility());
+            mode(decor,"Read");assertFalse(timer.isShown());assertEquals(View.GONE,pen.getVisibility());assertEquals(View.GONE,save.getVisibility());
+            mode(decor,"Write");assertEquals(View.VISIBLE,save.getVisibility());button(decor,"Timing").performClick();
+            find(decor,android.widget.CheckBox.class).performClick();assertFalse(app().library.selected().manual);assertEquals(View.GONE,save.getVisibility());
         }
     }
     private Bundle progress(float value) { Bundle bundle=new Bundle();bundle.putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,value);return bundle; }
@@ -177,6 +181,8 @@ public class AndroidWorkflowTest {
         View decor=controller.get().getWindow().getDecorView(); button(decor,"Untitled book").performClick();
         assertNull(button(decor,"‹ Library")); assertNull(button(decor,"Untitled book ▾"));
         assertNotNull(button(decor,"‹ Notebooks")); assertNotNull(button(decor,"+ Add page"));
+        button(decor,"Show or hide pages").performClick();assertTrue(button(decor,"‹ Notebooks").isShown());
+        assertFalse(button(decor,"+ Add page").isShown());button(decor,"Show or hide pages").performClick();
         InkView sameSurface=find(decor,InkView.class);
         assertTrue(button(decor,"First").isSelected()); button(decor,"Second").performClick();
         assertSame(sameSurface,find(decor,InkView.class));

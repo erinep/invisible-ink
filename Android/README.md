@@ -28,24 +28,24 @@ tests reset their test library and must not be run on a tablet containing real w
 Create a named book from the library. Its optional first-page name defaults to
 First page. Existing books, including untitled ones, are preserved.
 
-Write provides the pen surface and a short excerpt of surrounding text, insertion
+Freehand provides the pen surface and a short excerpt of surrounding text, insertion
 marker and paragraph number. Preview paragraph marks are not part of stored text.
-A real switch between Write and Read labels changes modes. Read shows full editable prose: select a location or fix words there, then return
-to Write to continue at that cursor. The Android Mix mode has been removed.
+A real switch between Freehand and Type labels changes modes. Type shows full editable prose: select a location or fix words there, then return
+to Freehand to continue at that cursor. The Android Mix mode has been removed.
 
 Pages appear in a left sidebar instead of tabs. Names wrap rather than squeeze
 into narrow tabs. Tap a page to switch without rebuilding the writing surface.
-Swipe the list to scroll; drag the small left handle up/down to reorder. A single
+Touch and drag anywhere on a page row to reorder; edge dragging scrolls the list. Long press opens a small Rename/Delete icon menu. Delete moves writing to recoverable trash. A single
 horizontal insertion line shows the destination. Screen readers retain earlier/
-later actions. + Add page stays at the bottom; ‹ Notebooks returns to selection.
+later actions. + Add page stays at the bottom; ‹ Notebooks stays in the main header and returns to selection even with the sidebar hidden.
 The ☰ button hides/shows the sidebar; its state survives rotation. The sidebar
 narrows in portrait. Storage still uses section IDs internally, preserving all writing.
 The top-right gear includes Manage pages, recoverable trash/restore, model download,
-Manual mode and other settings. Keep at least one active page per notebook.
+other settings. A fresh blank page is created if the final active page is deleted. The sun/moon beside the gear switches day/night themes.
 
-Fingers do not draw. Completed pen strokes save in the background. Save ink explicitly
-recognizes pending handwriting. Writing settings contains Manual mode, idle/fade
-controls and the English model download. Download once online; recognition then
+Fingers do not draw. Completed pen strokes save in the background. Settle ink explicitly
+recognizes pending handwriting. Timing contains Manual settle and idle/fade
+controls; the settle arrow appears only in Manual mode, with an Auto settle disabled note. Recovery saving remains automatic. Writing settings contains the English model download. Download once online; recognition then
 runs on the tablet. Without the model, original ink remains available for later use.
 Automatic recognition waits for a sufficient pen pause and successful saving.
 
@@ -55,7 +55,7 @@ Enter uses the same rule. Recognition line wrapping does not invent paragraphs.
 
 Undo and Redo cover text edits, paragraphs, strokes, erasing and recognition. Undo
 recognition restores original ink, pressure and insertion anchors. Restored history
-pauses automatic recognition until new handwriting or an explicit Save ink action.
+pauses automatic recognition until new handwriting or an explicit Settle ink action.
 An outstanding recognition result cannot overwrite an undo. History survives section
 switching and Activity recreation during this app session. It resets after process
 restart and is bounded to 60 actions per section with a text memory budget. Paste
@@ -69,7 +69,7 @@ No custom spellchecker, automatic rewriting or cloud service has been added.
 ## Bottom Write controls (current USB build)
 
 The requested writing bar controls the pen, not word-processor formatting. It sits
-at the bottom in Write mode: Save ink, Undo/Redo, + Paragraph, Idle/Fade timing,
+at the bottom in Freehand mode: Settle ink (Manual only), Undo/Redo, + Paragraph, Idle/Fade timing,
 Pen width and Ink colour. The clock opens an attached panel with Idle/Fade sliders and current
 seconds. Pen offers Thin/Medium/Thick and Auto/Blue/Teal/Red/Purple swatches.
 Icon actions stay visible without horizontal scrolling. Read keeps the labeled mode
@@ -119,3 +119,5 @@ sizing in both orientations. Windows ink/metadata migration, margin dates and mo
 paper/font options remain outside this foundation pass.
 
 The bottom bar now uses accessible icon buttons (long press for labels). The clock opens Idle/Fade sliders directly above the bar; the pen opens width presets and colour swatches in the same attached panel. Tap the icon again or × to close. Essential actions stay visible without horizontal scrolling, including in portrait with Pages open.
+
+Type mode uses double-spaced serif text and manuscript margins, without visible timestamps. Stored writing timestamps are retained. Freehand keeps the excerpt and pen surface.

@@ -390,3 +390,29 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   including portrait action bounds with Pages open. Inspected compact-inline-controls.png.
   Final Save icon refined after screenshot; final build/lint rerun before deployment.
 - Installed successfully on physical R52NB0BKGZK and opened with app data retained. Native instrumentation ran only on emulator-5580; physical pen feel remains for user feedback.
+
+
+### October 21 — Manual settle, theme access and page gestures
+- Renamed the explicit recognition action Settle ink, with an arrow-to-page icon.
+  It appears only in Write with Manual settle enabled. Manual moved into Timing;
+  a bottom note says Auto settle disabled. Recovery disk saving always continues.
+  Returning to automatic mode schedules pending recognition again.
+- Added sun/moon theme toggle next to the top-right gear; theme changes save and
+  preserve the current page/ink through Activity recreation.
+- Moved Notebooks back into the main header so collapsing Pages cannot hide it.
+  Full-row direct dragging now reorders with a smaller movement threshold. Drag
+  explicitly cancels the pending long press; a stationary hold instead opens an
+  anchored two-icon Rename/Delete popup. Delete retains writing in trash and
+  opens another active page (or creates a blank one if none remain).
+- User further renamed the modes Freehand / Type. Kept internal mode-state keys
+  compatible, styled Type as double-spaced serif with wider manuscript margins,
+  and removed visible date ranges while retaining timestamp metadata.
+- Removed the redundant library snapshot at drag start; drop still saves order.
+  Pen preset changes now update selection in place, preserving control focus.
+- Final build/lint and 52 JVM checks passed. Full native suite OK (13 tests),
+  including full-row touch drag/single marker/persistence, long-press Rename/Delete,
+  back with hidden sidebar, Manual visibility, theme recreation, retained ink/style,
+  and double-spaced Type keyboard geometry in both orientations. Inspected current
+  page-actions.png and type-manuscript.png. Test instrumentation ran only on
+  emulator-5580. Installed on physical R52NB0BKGZK successfully and opened with data
+  retained. Physical pen feel remains for user feedback. Windows/export unchanged.

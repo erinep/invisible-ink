@@ -114,7 +114,7 @@ public class DeviceSmokeTest {
     }
     private void click(String label) {
         android.view.accessibility.AccessibilityNodeInfo target=node(label); assertNotNull(label,target);
-        assertTrue(target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK));
+        assertTrue("Click failed: "+label,target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK));
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
     private void enter(String label,String value) {
@@ -193,7 +193,7 @@ public class DeviceSmokeTest {
             node("Page: First").getBoundsInScreen(from);
             node("Page: Third").getBoundsInScreen(to);
             android.app.UiAutomation automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();
-            float gripX=from.left+20*app().getResources().getDisplayMetrics().density;
+            float gripX=from.centerX();
             long down=SystemClock.uptimeMillis();
             MotionEvent event=MotionEvent.obtain(down,down,MotionEvent.ACTION_DOWN,gripX,from.centerY(),0);
             event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle();
@@ -240,6 +240,32 @@ public class DeviceSmokeTest {
         await(() -> !app().unsaved(),10000);
         assertEquals(first[0].id,new NotebookStore(app().getFilesDir()).read().selected().sections.get(2).id);
     }
+    @Test public void pageLongPressActionsAndAlwaysVisibleBackPreserveWriting() throws Exception {
+        String name="Page actions "+Notebook.id();Notebook.Section[] first={null};
+        main(() -> {
+            Notebook.Book book=new Notebook.Book();book.title=name;book.manual=true;first[0]=book.selected();first[0].title="First";first[0].text="Retain deleted writing";
+            Notebook.Group group=new Notebook.Group();group.strokes.add(stroke(1,2,3,4));first[0].pending.add(group);
+            Notebook.Section second=new Notebook.Section();second.title="Second";book.sections.add(second);
+            app().library.books.add(book);app().library.selectedBook=book.id;app().save();
+        });
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            click(name);click("Show or hide pages");assertNotNull(node("Back to notebooks"));click("Back to notebooks");
+            click(name);click("Show or hide pages");
+            assertTrue(node("Page: First").performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(200);
+            Bitmap actions=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"page-actions.png"))) {
+                assertTrue(actions.compress(Bitmap.CompressFormat.PNG,100,stream));
+            }
+            actions.recycle();click("Rename page");enter("Name","Renamed");click("Save");
+            assertNotNull(node("Page: Renamed"));
+            assertTrue(node("Page: Renamed").performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK));
+            assertNotNull(node("Rename page"));click("Delete page");
+            main(() -> {assertTrue(first[0].trashed);assertEquals("Retain deleted writing",first[0].text);assertEquals(1,first[0].pending.size());assertEquals("Second",app().library.selected().selected().title);});
+        }
+        await(() -> !app().unsaved(),10000);
+        assertTrue(new NotebookStore(app().getFilesDir()).read().selected().sections.get(0).trashed);
+    }
     @Test public void bottomWriteControlsSavePenAppearanceAndKeepReadClean() throws Exception {
         String name="Pen controls " + Notebook.id();Notebook.Section[] section={null};
         main(() -> {
@@ -250,8 +276,15 @@ public class DeviceSmokeTest {
         });
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),name).performClick());
+            boolean[] dark={false};scenario.onActivity(activity -> dark[0]=InkPalette.dark(activity));
+            click(dark[0]?"Switch to day mode":"Switch to night mode");
+            scenario.onActivity(activity -> assertEquals(!dark[0],InkPalette.dark(activity)));
+            click(dark[0]?"Switch to night mode":"Switch to day mode");
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(400);
             click("Pen options");click("Thick");click("Blue");click("Close writing controls");
             click("Timing");assertNotNull(node("Idle delay"));
+            click("Manual settle");scenario.onActivity(activity -> assertEquals(View.GONE,button(activity.getWindow().getDecorView(),"Settle ink").getVisibility()));
+            click("Manual settle");scenario.onActivity(activity -> assertEquals(View.VISIBLE,button(activity.getWindow().getDecorView(),"Settle ink").getVisibility()));
             assertNotNull(node("Fade duration"));click("Close writing controls");
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
@@ -275,7 +308,7 @@ public class DeviceSmokeTest {
             click("Timing");
             scenario.onActivity(activity -> {
                 View root=activity.getWindow().getDecorView();android.graphics.Rect bounds=new android.graphics.Rect();
-                for(String action:new String[]{"Save ink","Undo","Redo","+ Paragraph","Timing","Pen options"}) {
+                for(String action:new String[]{"Settle ink","Undo","Redo","+ Paragraph","Timing","Pen options"}) {
                     Button control=button(root,action);assertTrue(control.getGlobalVisibleRect(bounds));
                     assertEquals(control.getWidth(),bounds.width());
                 }
@@ -415,6 +448,8 @@ public class DeviceSmokeTest {
             scenario.onActivity(activity -> {
                 View root = activity.getWindow().getDecorView();
                 button(root, app().library.selected().title).performClick(); assertNull(button(root,"Mix")); mode(root,"Read");
+                assertEquals(2f,editor(root).getLineSpacingMultiplier(),.001f);
+                assertEquals("Freehand / Type mode",toggle(root).getContentDescription());
                 editor(root).setText("A paragraph to review and correct.\nThe second paragraph keeps its place.");
             });
             for (int orientation : new int[]{android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
@@ -443,7 +478,7 @@ public class DeviceSmokeTest {
                     assertTrue("Read text is clipped",editor(decor[0]).getGlobalVisibleRect(prose));
                     assertTrue("Read text collapsed",prose.height() >= 100*density);
                     android.graphics.Rect sidebar=new android.graphics.Rect();
-                    assertTrue(button(decor[0],"‹ Notebooks").getGlobalVisibleRect(sidebar));
+                    assertTrue(button(decor[0],"+ Add page").getGlobalVisibleRect(sidebar));
                     assertTrue("Page sidebar overlaps text",prose.left>=sidebar.right);
                     assertTrue("Page sidebar leaves too little text width",prose.width()>250*density);
                     assertTrue(button(decor[0], "Undo").getGlobalVisibleRect(controls));
