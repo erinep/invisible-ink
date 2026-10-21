@@ -111,6 +111,16 @@ public class AndroidWorkflowTest {
         assertNotNull(button(decor,"Sections ▾")); assertNull(button(decor,"Backup and import"));
         controller.pause().stop().destroy();
     }
+    @Test public void legacyMixRecreationOpensWriteWithoutChangingWriting() {
+        Notebook.Section section=app().library.selected().selected(); section.text="Keep these words"; section.caret=4;
+        android.os.Bundle state=new android.os.Bundle(); state.putString("mode","Mix"); state.putBoolean("library",false);
+        ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).create(state).start().resume().visible();
+        View decor=controller.get().getWindow().getDecorView();
+        assertNull(button(decor,"Mix")); assertTrue(button(decor,"Write").isSelected());
+        assertEquals(View.GONE,find(decor,EditText.class).getVisibility());
+        assertEquals("Keep these words",section.text); assertEquals(4,section.caret);
+        controller.pause().stop().destroy();
+    }
     @Test public void capturesPressureAndRejectsFingersAndCancellation() {
         Application context = app(); FrameLayout parent = new FrameLayout(context); InkView view = new InkView(context);
         parent.addView(view); view.layout(0, 0, 1000, 600);
@@ -182,11 +192,11 @@ public class AndroidWorkflowTest {
         view.finishPartial(); view.timing(0, 0, true); view.draw(canvas);
         assertEquals(1, layers.size()); // Manual restores every pending group into one recovery raster
     }
-    @Test public void opensBookTypesInMixAndRestoresAfterRecreation() {
+    @Test public void opensBookTypesInReadAndRestoresAfterRecreation() {
         ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity activity = controller.get(); View decor = activity.getWindow().getDecorView();
         button(decor, "Untitled book").performClick();
-        button(decor, "Mix").performClick();
+        assertNull(button(decor, "Mix")); button(decor, "Read").performClick();
         EditText editor = find(decor, EditText.class); editor.setText("A saved paragraph.\nSecond line.");
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500));
         assertEquals(editor.getText().toString(), app().library.selected().selected().text);

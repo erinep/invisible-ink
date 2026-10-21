@@ -180,7 +180,7 @@ public class DeviceSmokeTest {
             scenario.onActivity(activity -> {
                 View root = activity.getWindow().getDecorView();
                 button(root, app().library.selected().title).performClick();
-                button(root, "Mix").performClick();
+                assertNull(button(root,"Mix")); button(root, "Read").performClick();
                 editor(root).setText("Android runtime check.\nUnicode café 🖋");
             });
             await(() -> app().library.selected().selected().text.contains("Unicode"), 5000);
@@ -190,7 +190,7 @@ public class DeviceSmokeTest {
             assertNotNull(preview);
             java.io.File directory = app().getExternalFilesDir("previews");
             assertNotNull(directory);
-            try (java.io.FileOutputStream stream = new java.io.FileOutputStream(new java.io.File(directory, "mix-landscape.png"))) {
+            try (java.io.FileOutputStream stream = new java.io.FileOutputStream(new java.io.File(directory, "read-landscape.png"))) {
                 assertTrue(preview.compress(Bitmap.CompressFormat.PNG, 100, stream));
             }
             preview.recycle();
@@ -232,11 +232,12 @@ public class DeviceSmokeTest {
     }
     @android.annotation.TargetApi(30)
     @androidx.test.filters.SdkSuppress(minSdkVersion = 30)
-    @Test public void mixKeepsEditorAndControlsAboveKeyboardInBothOrientations() throws Exception {
+    @Test public void readKeepsEditorAndControlsAboveKeyboardInBothOrientations() throws Exception {
+        main(() -> app().getSharedPreferences("appearance",0).edit().putBoolean("dark",false).commit());
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
                 View root = activity.getWindow().getDecorView();
-                button(root, app().library.selected().title).performClick(); button(root, "Mix").performClick();
+                button(root, app().library.selected().title).performClick(); assertNull(button(root,"Mix")); button(root, "Read").performClick();
             });
             for (int orientation : new int[]{android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
                     android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT}) {
@@ -259,32 +260,36 @@ public class DeviceSmokeTest {
                     float density = activity.getResources().getDisplayMetrics().density;
                     assertTrue("Editor collapsed under keyboard: " + editor(decor[0]).getHeight() / density,
                             editor(decor[0]).getHeight() > 100 * density);
-                    assertTrue("Ink area collapsed under keyboard: " + ink(decor[0]).getHeight() / density,
-                            ink(decor[0]).getHeight() > 60 * density);
-                    android.graphics.Rect controls = new android.graphics.Rect();
-                    android.graphics.Rect paper = new android.graphics.Rect(), prose = new android.graphics.Rect();
-                    boolean paperVisible = ink(decor[0]).getGlobalVisibleRect(paper);
-                    editor(decor[0]).getGlobalVisibleRect(prose);
-                    android.os.Bundle geometry = new android.os.Bundle();
-                    geometry.putString("layout", "paper=" + paper + ", editor=" + prose
-                            + ", inkHeight=" + ink(decor[0]).getHeight() + ", parentHeight=" + ((View)ink(decor[0]).getParent()).getHeight());
-                    InstrumentationRegistry.getInstrumentation().sendStatus(2, geometry);
-                    assertTrue("Ink is clipped: " + paper, paperVisible && paper.height() >= 40 * density);
-                    assertTrue("Ink overlaps prose", paper.top >= prose.bottom);
+                    assertEquals(View.GONE,ink(decor[0]).getVisibility());
+                    android.graphics.Rect controls = new android.graphics.Rect(), prose = new android.graphics.Rect();
+                    assertTrue("Read text is clipped",editor(decor[0]).getGlobalVisibleRect(prose));
+                    assertTrue("Read text collapsed",prose.height() >= 100*density);
                     assertTrue(button(decor[0], "Save ink").getGlobalVisibleRect(controls));
                     int ime = decor[0].getRootWindowInsets().getInsets(android.view.WindowInsets.Type.ime()).bottom;
                     int screen = activity.getWindowManager().getCurrentWindowMetrics().getBounds().height();
                     assertTrue("Save ink is behind the keyboard", controls.bottom <= screen - ime);
+                    assertTrue("Read text is behind the keyboard",prose.bottom <= screen-ime);
+                    assertTrue("Read text overlaps controls",prose.bottom <= controls.top);
                 });
                 Bitmap preview = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
                 java.io.File output = new java.io.File(app().getExternalFilesDir("previews"),
-                        expected == android.content.res.Configuration.ORIENTATION_PORTRAIT ? "mix-portrait-keyboard.png" : "mix-landscape-keyboard.png");
+                        expected == android.content.res.Configuration.ORIENTATION_PORTRAIT ? "read-portrait-keyboard.png" : "read-landscape-keyboard.png");
                 try (java.io.FileOutputStream stream = new java.io.FileOutputStream(output)) {
                     assertTrue(preview.compress(Bitmap.CompressFormat.PNG, 100, stream));
                 }
                 preview.recycle();
                 scenario.onActivity(activity -> ((android.view.inputmethod.InputMethodManager)activity.getSystemService(
                         android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(decor[0].getWindowToken(), 0));
+                scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),"Write").performClick());
+                await(() -> !decor[0].getRootWindowInsets().isVisible(android.view.WindowInsets.Type.ime()),10000);
+                Thread.sleep(600);
+                scenario.onActivity(activity -> {
+                    View root=activity.getWindow().getDecorView(); android.graphics.Rect visible=new android.graphics.Rect();
+                    assertEquals(View.GONE,editor(root).getVisibility());
+                    assertTrue("Write ink clipped after keyboard closes",ink(root).getGlobalVisibleRect(visible));
+                    assertTrue(visible.height()>100*activity.getResources().getDisplayMetrics().density);
+                    button(root,"Read").performClick();
+                });
             }
         }
     }

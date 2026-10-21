@@ -30,10 +30,10 @@ suggest rather than rewrite. Export/Drive sync are explicitly deferred.
   ordering, adding and trash; one book menu for infrequent actions. Remove duplicate
   feature buttons. New book asks for a name, optional first-section name, and does
   not silently open a pre-created untitled book. Preserve existing untitled books.
-- [ ] 3. Tablet has Write and Read, not Mix. Keep the Write excerpt. Read is the place
+- [x] 3. Tablet has Write and Read, not Mix. Keep the Write excerpt. Read is the place
   to place the cursor, select, fix typos and review. Update keyboard/rotation tests
   and inspect light/dark screenshots rather than weakening checks blindly.
-- [ ] 4. Safer paragraph/correction investigation. Keep explicit paragraph insertion
+- [x] 4. Safer paragraph/correction investigation. Keep explicit paragraph insertion
   reliable and undoable. Explore layout cues only where ambiguity is low; do not
   silently infer paragraphs from idle time or rewrite existing prose. If inference
   cannot be made trustworthy, deliver a clear design note rather than a destructive
@@ -163,3 +163,32 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   in both orientations; replace ink-in-Mix assertions with hidden ink in Read and
   add Write visibility checks after closing keyboard. Capture light/dark screenshots.
   Then final review, v0.3 packaging and handoff; do not stop just because it builds.
+
+### 03:55 Toronto checkpoint — October 21
+
+- Completed milestone 3: tablet UI now has Write and Read. Removed Mix rendering
+  and its button. Legacy saved Mix/unknown mode state opens Write without altering
+  document text or cursor. Write excerpt remains unchanged; Read shows full prose.
+- Updated native keyboard tests to validate Read's actual visible editor rectangle,
+  control visibility, editor/control separation and keyboard clearance in landscape
+  and portrait. Ink must be hidden in Read. Switching back to Write after the IME
+  closes must expose a substantial visible ink area with the text editor hidden.
+  This replaces obsolete Mix split-pane checks with checks for the intended workflow.
+- Added legacy-state migration coverage. Build, lint and 40 JVM/Robolectric tests
+  pass. Full native suite reports OK (8 tests), including real recognition, undo race,
+  recreation, persistence, pressure, named dialogs and both keyboard orientations.
+- Inspected read-landscape-keyboard.png and read-portrait-keyboard.png (light mode):
+  editor and controls are above the keyboard in both. Inspected write-read-dark.png:
+  preview, ink, paragraph action and the reduced Write/Read toolbar are visible.
+- Milestone 4 investigation is complete as the conservative design-note option in
+  ANDROID_CORRECTION_DESIGN.md. Explicit paragraphs are undoable and native-tested.
+  Automatic paragraphs and strike-through deletion are intentionally not enabled;
+  lack of reliable word/stroke alignment leaves a real correction limitation. No
+  custom spellchecker/autocorrect or export/sync feature was introduced.
+- NEXT: milestone 5 final review. Review history coalescing and keyboard/native undo
+  behavior with nonempty sample text, section add/trash/restore and settings access;
+  fix any findings. Update outdated Android README/handoff (they still describe v0.2,
+  Mix and transfer menus). Set v0.3 version, build/verify upgraded APK, check installed
+  version/signature compatibility and preserved library, package release with checksum,
+  record remaining limitations honestly. Pause automation only at a verified final
+  handoff or 08:00 Toronto cutoff. No physical Samsung/Staedtler tests performed.

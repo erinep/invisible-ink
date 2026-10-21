@@ -65,6 +65,7 @@ public final class MainActivity extends Activity {
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         if (state != null) { mode = state.getString("mode", "Write"); libraryScreen = state.getBoolean("library", true); }
+        if (!mode.equals("Write") && !mode.equals("Read")) mode = "Write";
         if (app.loadError != null) {
             TextView error = label(app.loadError, 20); error.setPadding(dp(24), dp(24), dp(24), dp(24));
             setContentView(error); return;
@@ -205,7 +206,7 @@ public final class MainActivity extends Activity {
         ink.timing(book.idleMillis, book.fadeMillis, book.manual);
         if (app.recognitionPaused(section)) ink.reloadPending();
         LinearLayout controls = row();
-        for (String name : new String[]{"Write", "Mix", "Read"}) {
+        for (String name : new String[]{"Write", "Read"}) {
             Button choice = button(name, () -> { mode = name; applyMode(); });
             modeButtons.put(name, choice); controls.addView(choice);
         }
@@ -500,7 +501,7 @@ public final class MainActivity extends Activity {
             dates.measure(exactWidth, MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
             int caption = dates.getVisibility() == GONE ? 0 : dates.getMeasuredHeight();
             int available = Math.max(0, height - caption);
-            int prose = mode.equals("Write") ? 0 : mode.equals("Mix") ? available * 2 / 3 : available;
+            int prose = mode.equals("Write") ? 0 : available;
             editor.measure(exactWidth, MeasureSpec.makeMeasureSpec(prose, MeasureSpec.EXACTLY));
             ink.measure(exactWidth, MeasureSpec.makeMeasureSpec(available - prose, MeasureSpec.EXACTLY));
             setMeasuredDimension(width, height);
