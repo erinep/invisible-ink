@@ -38,7 +38,7 @@ into narrow tabs. Tap a page to switch without rebuilding the writing surface.
 Touch and drag anywhere on a page row to reorder; edge dragging scrolls the list. Long press opens a small Rename/Delete icon menu. Delete moves writing to recoverable trash. A single
 horizontal insertion line shows the destination. Screen readers retain earlier/
 later actions. + Add page stays at the bottom; ‹ Notebooks stays in the main header and returns to selection even with the sidebar hidden.
-The ☰ button hides/shows the sidebar; its state survives rotation. The sidebar
+The ☰ button sits inside the Pages header and hides the sidebar. When collapsed, it moves to the far left of the main header to reopen Pages; Back stays available. Its state survives rotation. The sidebar
 narrows in portrait. Storage still uses section IDs internally, preserving all writing.
 The top-right gear includes Manage pages, recoverable trash/restore, model download,
 other settings. A fresh blank page is created if the final active page is deleted. The sun/moon beside the gear switches day/night themes.

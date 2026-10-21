@@ -423,3 +423,10 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   Inline ¶ markers remain preview-only; stored text, paragraph undo/anchors and
   screen-reader announcements retain their existing behaviour.
 - Build, lint and 52 JVM checks passed. Updated native assertions for the excerpt; native instrumentation was not rerun for this presentation-only change. Installed successfully on R52NB0BKGZK and opened with app data retained.
+
+
+### October 21 — sidebar-owned toggle
+- Moved ☰ into the Pages header beside its title. Collapsing Pages moves the same
+  control to the far-left main header so it can reopen the sidebar; Notebooks Back
+  remains visible. Reopening returns the toggle to Pages. Rotation state retained.
+- Build/lint and 52 JVM checks passed, including sidebar collapse/reopen and Back visibility. Native instrumentation not rerun for this layout-only move. Installed successfully on R52NB0BKGZK and opened with app data retained.

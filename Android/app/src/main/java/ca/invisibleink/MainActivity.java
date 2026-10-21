@@ -155,7 +155,8 @@ public final class MainActivity extends Activity {
         desk.addView(pagesSidebar,new LinearLayout.LayoutParams(dp(sidebarWidth),-1));
         Button back=tabControl("‹ Notebooks",() -> {saveNow();showLibrary();});back.setTextSize(15);back.setContentDescription("Back to notebooks");
 
-        TextView pagesTitle=label("Pages",18);pagesTitle.setPadding(dp(10),dp(8),0,dp(8));pagesSidebar.addView(pagesTitle);
+        LinearLayout pagesHeader=row();pagesSidebar.addView(pagesHeader,new LinearLayout.LayoutParams(-1,dp(44)));
+        TextView pagesTitle=label("Pages",18);pagesTitle.setPadding(dp(6),0,0,0);pagesHeader.addView(pagesTitle,new LinearLayout.LayoutParams(0,-2,1));
         tabScroll=new ScrollView(this);tabScroll.setFillViewport(false);sectionTabs=new LinearLayout(this);sectionTabs.setOrientation(LinearLayout.VERTICAL);
         tabScroll.addView(sectionTabs);pagesSidebar.addView(tabScroll,new LinearLayout.LayoutParams(-1,0,1));
         Button addPage=tabControl("+ Add page",this::addSection);addPage.setTextSize(15);addPage.setContentDescription("New page");
@@ -163,8 +164,14 @@ public final class MainActivity extends Activity {
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);desk.addView(root,new LinearLayout.LayoutParams(0,-1,1));
         heading=label("",20);LinearLayout header=row();
         header.addView(back,new LinearLayout.LayoutParams(dp(128),dp(44)));
-        Button showPages=tabControl("☰",() -> {pagesVisible=!pagesVisible;pagesSidebar.setVisibility(pagesVisible?View.VISIBLE:View.GONE);});
-        showPages.setContentDescription("Show or hide pages");header.addView(showPages,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        Button showPages=tabControl("☰",() -> {});
+        showPages.setContentDescription("Show or hide pages");showPages.setTooltipText("Show or hide pages");
+        showPages.setOnClickListener(v -> {
+            pagesVisible=!pagesVisible;pagesSidebar.setVisibility(pagesVisible?View.VISIBLE:View.GONE);
+            ((android.view.ViewGroup)v.getParent()).removeView(v);
+            (pagesVisible?pagesHeader:header).addView(v,0,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        });
+        (pagesVisible?pagesHeader:header).addView(showPages,0,new LinearLayout.LayoutParams(dp(44),dp(44)));
         View spacer=new View(this);header.addView(spacer,new LinearLayout.LayoutParams(0,1,1));
         android.widget.ImageButton theme=new android.widget.ImageButton(this);
         theme.setImageResource(InkPalette.dark(this)?R.drawable.ic_day:R.drawable.ic_night);
