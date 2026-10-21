@@ -53,6 +53,61 @@ public class DeviceSmokeTest {
         }
         return null;
     }
+    private android.widget.TextView textContaining(View view, String value) {
+        if (view instanceof android.widget.TextView && ((android.widget.TextView)view).getText().toString().contains(value))
+            return (android.widget.TextView)view;
+        if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup)view).getChildCount(); i++) {
+            android.widget.TextView found = textContaining(((ViewGroup)view).getChildAt(i), value);
+            if (found != null) return found;
+        }
+        return null;
+    }
+    @Test public void darkPreviewParagraphAndSectionControlsPreserveInk() throws Exception {
+        final Notebook.Book[] draft = {null}; final Notebook.Section[] first = {null}, second = {null};
+        main(() -> {
+            app().getSharedPreferences("appearance", 0).edit().putBoolean("dark", true).commit();
+            draft[0] = new Notebook.Book(); draft[0].title = "Feature check " + Notebook.id(); draft[0].manual = true;
+            first[0] = draft[0].selected(); first[0].text = "Before the break"; first[0].caret = first[0].text.length();
+            Notebook.Group pending = new Notebook.Group(); pending.anchor = first[0].caret;
+            pending.strokes.add(stroke(30,60,60,70,100,60)); first[0].pending.add(pending);
+            second[0] = new Notebook.Section(); second[0].text = "Keep the second section"; draft[0].sections.add(second[0]);
+            app().library.books.add(draft[0]); app().library.selectedBook = draft[0].id; app().save();
+        });
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                View root = activity.getWindow().getDecorView(); button(root, draft[0].title).performClick();
+                assertEquals(new InkPalette(true).text, editor(root).getCurrentTextColor());
+                assertNotNull(textContaining(root, "Before the break")); button(root, "+ Paragraph").performClick();
+                assertEquals("Before the break\n", first[0].text);
+                assertEquals(16, first[0].pending.get(0).anchor);
+                assertTrue(textContaining(root, "Paragraph 2").getText().toString().contains("¶"));
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                View root = activity.getWindow().getDecorView();
+                assertEquals(new InkPalette(true).text, editor(root).getCurrentTextColor());
+                assertNotNull(textContaining(root, "Paragraph 2"));
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            Bitmap preview = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            try (java.io.FileOutputStream stream = new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"), "dark-write.png"))) {
+                assertTrue(preview.compress(Bitmap.CompressFormat.PNG, 100, stream));
+            }
+            preview.recycle();
+            // Dialog interaction is covered by Robolectric; verify persisted ordering on Android too.
+            main(() -> {
+                first[0].title = "Opening"; assertTrue(draft[0].moveSection(second[0].id, -1)); app().save();
+                assertEquals(first[0].id, draft[0].selectedSection);
+                assertEquals("Keep the second section", draft[0].sections.get(0).text);
+                assertEquals(1, first[0].pending.size());
+            });
+        }
+        await(() -> !app().unsaved(), 10000);
+        Notebook disk = new NotebookStore(app().getFilesDir()).read();
+        assertEquals(second[0].id, disk.selected().sections.get(0).id);
+        assertEquals("Opening", disk.selected().selected().title);
+        assertEquals(1, disk.selected().selected().pending.size());
+    }
     private void pen(InkView view, int action, float x, float pressure) {
         MotionEvent.PointerProperties pointer = new MotionEvent.PointerProperties(); pointer.id = 1;
         pointer.toolType = MotionEvent.TOOL_TYPE_STYLUS;

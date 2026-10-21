@@ -88,7 +88,7 @@ parity or successful physical Samsung/Staedtler testing.
 
 ## Optional follow-up work toward Windows feature parity
 
-1. Add section reordering, margin date annotations and shared undo/redo.
+1. Add margin date annotations and shared undo/redo.
    Current dates are a section summary and
    Undo ink only removes unrecognized strokes.
 2. Review extreme rapid input. At most six group
@@ -98,6 +98,27 @@ parity or successful physical Samsung/Staedtler testing.
    metadata and unfinished Windows ink. Current Windows import is plain text.
 4. Physical pen/accuracy checks are explicitly outstanding regardless of emulator
    test results. Publish nothing without a separate user request.
+
+## Version 0.2 follow-up — October 20
+
+Completed the user's requested dark mode, Write-mode excerpt (clarified from Read),
+section rename/reorder and paragraph-button redesign. Device-wide dark appearance
+is stored in preferences. Sections retain their permanent IDs and all data when
+moved; trash is skipped. The bottom-right + Paragraph button provides a numbered
+confirmation, accessibility announcement and tactile feedback. The excerpt shows
+current paragraph and ¶ boundaries without adding preview symbols to prose.
+
+Paragraph insertion seals the current ink group and keeps earlier pending groups
+before the break; later input captures the caret after it. Recognition in flight
+remains attached correctly. Keyboard Enter uses this rule too, and recognized line
+wrapping is normalized to spaces. The compact keyboard layout temporarily hides
+the duplicate heading/date summary to preserve a usable pen pane and the fixed button.
+
+Verification: 33 unit/Robolectric checks, Android lint with no errors, successful
+APK build and six passing API 33 native emulator tests. Upgrading over the first
+draft preserved library data. Inspected the dark-write.png emulator capture and
+checked both keyboard orientations. Package: release/InvisibleInk-Android-v0.2.0/.
+No automation was restarted and no remote publishing was performed.
 
 ## Emulator notes
 

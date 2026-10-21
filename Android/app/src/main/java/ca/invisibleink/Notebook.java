@@ -60,6 +60,16 @@ public final class Notebook {
             for (Entry e : entries) result.entries.add(new Entry(e.start, e.length, e.started, e.ended));
             return result;
         }
+        /** Start a paragraph after existing ink, independently of recognition timing. */
+        public void paragraph(int start, int before, long when) {
+            List<Group> preceding = new ArrayList<>();
+            for (Group group : pending)
+                if (group.anchor >= start && group.anchor <= start + before) preceding.add(group);
+            replace(start, before, "\n", when);
+            // Ink written before this action belongs before the break. New handwriting
+            // captures the caret after the break, so recognition cannot swap paragraphs.
+            for (Group group : preceding) group.anchor = start;
+        }
         /** Keep pending ink destinations attached to surviving text while the user edits. */
         public void replace(int start, int before, String inserted, long when) {
             if (start < 0 || before < 0 || start + before > text.length())
@@ -86,7 +96,7 @@ public final class Notebook {
             Group group = findGroup(groupId);
             if (group == null || words.trim().isEmpty()) return false;
             int at = Math.max(0, Math.min(group.anchor, text.length()));
-            String value = words.trim();
+            String value = words.trim().replace('\r', ' ').replace('\n', ' ').replaceAll(" +", " ");
             if (at > 0 && !Character.isWhitespace(text.charAt(at - 1))) value = " " + value;
             if (at < text.length() && !Character.isWhitespace(text.charAt(at))) value += " ";
             pending.remove(group);
@@ -130,6 +140,18 @@ public final class Notebook {
         public long idleMillis = 3000, fadeMillis = 300;
         public boolean manual;
         public final List<Section> sections = new ArrayList<>();
+        public boolean moveSection(String id, int direction) {
+            int from = -1;
+            for (int i = 0; i < sections.size(); i++)
+                if (!sections.get(i).trashed && sections.get(i).id.equals(id)) from = i;
+            if (from < 0 || direction == 0) return false;
+            int to = from + (direction < 0 ? -1 : 1);
+            while (to >= 0 && to < sections.size() && sections.get(to).trashed)
+                to += direction < 0 ? -1 : 1;
+            if (to < 0 || to >= sections.size()) return false;
+            Collections.swap(sections, from, to);
+            return true;
+        }
         public Book copy() {
             Book result = new Book(); result.id = id; result.title = title;
             result.selectedSection = selectedSection; result.idleMillis = idleMillis;

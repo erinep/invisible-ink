@@ -1,6 +1,6 @@
 # Invisible Ink Android prototype
 
-The installable app is in **release → InvisibleInk-Android-v0.1.0 → InvisibleInk.apk**.
+The installable app is in **release → InvisibleInk-Android-v0.2.0 → InvisibleInk.apk**.
 The Windows app remains separate. Source and local commits are on the `android` branch.
 
 ## Install on your Tab S7+
@@ -14,6 +14,18 @@ The Windows app remains separate. Source and local commits are on the `android` 
 Write is the full writing surface. Mix puts editable text over the handwriting area.
 Read displays editable text. Settings contains idle delay, fade duration and Manual
 mode. Save ink recognizes pending handwriting; Paragraph inserts a deliberate break.
+
+## New in version 0.2
+
+- Dark mode in the library and Settings, remembered on this tablet.
+- A Write-mode excerpt showing nearby text, your insertion point and paragraph breaks.
+- Rename section and Reorder sections controls; use the manager's up/down arrows.
+- A **+ Paragraph** button at the bottom right, with a paragraph-number confirmation
+  and tactile feedback. Earlier unfinished handwriting stays before the new break;
+  the next handwriting goes after it. Preview ¶ marks are not part of the saved text.
+
+Install this APK over the first draft to keep your books. The app identity and signing
+key are unchanged, and existing libraries require no format migration.
 
 ## Save and transfer writing
 
@@ -30,12 +42,15 @@ breaks; Windows date metadata and unfinished Windows ink are not migrated.
 
 ## What was checked
 
-The APK builds successfully. All 26 unit/simulation checks pass, Android lint has no
-errors, and five tests pass on a real Android API 33 emulator. Those cover native
+The APK builds successfully. All 33 unit/simulation checks pass, Android lint has no
+errors, and six tests pass on a real Android API 33 emulator. Those cover native
 recognition, model download, saving and reload, Activity recreation, partial stroke
 recovery, backup/import and invalid-file rejection, and keyboard layouts in both
 orientations. Recognition also passed with no active emulator network after model
 download. Tablet screenshots were inspected.
+The version 0.2 checks also cover dark appearance and recreation, the Write excerpt,
+paragraph placement with pending/in-flight ink, rename/reorder persistence and
+preservation of unfinished strokes.
 
 ## What still needs your tablet
 
@@ -44,7 +59,7 @@ latency, recognition accuracy, zero-delay fading and your pen's eraser if presen
 Emulator testing cannot establish these physical qualities.
 
 This is a working prototype, not full Windows feature parity. Undo ink removes the
-last unrecognized stroke; shared text/ink undo-redo, section reorder, margin date
+last unrecognized stroke; shared text/ink undo-redo, margin date
 annotations and more paper/font options remain follow-up work. An eraser tap uses
 the same last-stroke removal, rather than spatial erasing. This is a locally signed
 debug build, with no GitHub publishing or Play Store release.

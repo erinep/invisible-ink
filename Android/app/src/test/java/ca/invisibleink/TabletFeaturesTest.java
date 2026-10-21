@@ -1,0 +1,64 @@
+package ca.invisibleink;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class TabletFeaturesTest {
+    @Test public void movingSectionsPreservesSelectionTrashAndPendingInk() throws Exception {
+        Notebook n = new Notebook(); Notebook.Book b = n.selected(); Notebook.Section first = b.selected();
+        Notebook.Section trash = new Notebook.Section(); trash.trashed = true; b.sections.add(trash);
+        Notebook.Section second = new Notebook.Section(); second.title = "Second"; second.text = "Keep my words"; b.sections.add(second);
+        Notebook.Group pending = new Notebook.Group(); pending.anchor = 2;
+        pending.strokes.add(new Notebook.Stroke(java.util.Collections.singletonList(new Notebook.Point(3, 4, .8f, 50))));
+        second.pending.add(pending);
+        assertFalse(b.moveSection(first.id, -1)); assertTrue(b.moveSection(second.id, -1));
+        assertSame(second, b.sections.get(0)); assertSame(trash, b.sections.get(1));
+        assertEquals(first.id, b.selectedSection); assertEquals("Keep my words", second.text);
+        Notebook restored = NotebookStore.decode(NotebookStore.encode(n));
+        assertEquals(second.id, restored.selected().sections.get(0).id);
+        assertEquals("Second", restored.selected().sections.get(0).title);
+        assertEquals(pending.id, restored.selected().sections.get(0).pending.get(0).id);
+        assertEquals(.8f, restored.selected().sections.get(0).pending.get(0).strokes.get(0).points.get(0).pressure, .001f);
+        assertTrue(b.moveSection(second.id, 1)); assertSame(first, b.sections.get(0));
+    }
+    @Test public void excerptTracksInsertionPointWithoutChangingTextOrSplittingEmoji() {
+        String text = "Before 🖋 after";
+        assertEquals("Before 🖋 ▏ after", TextExcerpt.around(text, 9));
+        String split = TextExcerpt.around(text, 8);
+        assertTrue(split.contains("🖋"));
+        String longText = new String(new char[300]).replace('\0', 'a');
+        assertTrue(TextExcerpt.around(longText, 150).startsWith("…"));
+        assertTrue(TextExcerpt.around(longText, 150).endsWith("…"));
+        assertEquals("Before 🖋 after", text);
+        assertFalse(TextExcerpt.around("", 100).isEmpty());
+    }
+    @Test public void paragraphKeepsEarlierInkBeforeBreakAndLaterInkAfterIt() throws Exception {
+        Notebook.Section section = new Notebook.Section(); section.text = "Start"; section.caret = 5;
+        Notebook.Group earlier = new Notebook.Group(); earlier.anchor = 5;
+        earlier.strokes.add(new Notebook.Stroke(java.util.Collections.singletonList(new Notebook.Point(1, 2, .5f, 10))));
+        section.pending.add(earlier);
+        java.util.List<Notebook.Group> inFlight = java.util.Collections.singletonList(earlier.copy());
+        section.paragraph(5, 0, 100);
+        assertEquals("Start\n", section.text); assertEquals(5, earlier.anchor); assertEquals(6, section.caret);
+        Notebook.Group later = new Notebook.Group(); later.anchor = section.caret;
+        later.strokes.add(new Notebook.Stroke(earlier.strokes.get(0).points)); section.pending.add(later);
+        assertTrue(section.applyRecognition(inFlight, "first"));
+        assertTrue(section.recognize(later.id, "second"));
+        assertEquals("Start first\nsecond", section.text);
+        assertEquals(2, TextExcerpt.paragraphNumber(section.text, section.caret));
+        assertTrue(TextExcerpt.around(section.text, section.caret).contains("¶\n"));
+    }
+    @Test public void paragraphReplacesSelectionAndRepeatedBreaksStayDeliberate() {
+        Notebook.Section section = new Notebook.Section(); section.text = "one middle two";
+        section.paragraph(3, 8, 1); assertEquals("one\ntwo", section.text);
+        section.paragraph(4, 0, 2); assertEquals("one\n\ntwo", section.text);
+        assertEquals(3, TextExcerpt.paragraphNumber(section.text, section.caret));
+    }
+    @Test public void handwritingLineWrapDoesNotCreateAnUnrequestedParagraph() {
+        Notebook.Section section = new Notebook.Section(); Notebook.Group group = new Notebook.Group();
+        section.pending.add(group);
+        assertTrue(section.recognize(group.id, "first line\r\nsecond line"));
+        assertEquals("first line second line", section.text);
+        assertEquals(1, TextExcerpt.paragraphNumber(section.text, section.caret));
+    }
+}

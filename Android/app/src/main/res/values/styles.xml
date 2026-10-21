@@ -6,4 +6,12 @@
         <item name="android:statusBarColor">#F6EEDC</item>
         <item name="android:navigationBarColor">#F6EEDC</item>
     </style>
+    <style name="AppTheme.Dark" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">serif</item>
+        <item name="android:colorAccent">#C5AC83</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:statusBarColor">#20201F</item>
+        <item name="android:navigationBarColor">#20201F</item>
+        <item name="android:windowBackground">#20201F</item>
+    </style>
 </resources>

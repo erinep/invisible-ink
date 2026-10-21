@@ -16,7 +16,7 @@ From the project root in PowerShell:
 ```
 
 The installable debug APK is `Android/app/build/outputs/apk/debug/app-debug.apk`.
-The current verified copy is also in `release/InvisibleInk-Android-v0.1.0/InvisibleInk.apk`.
+The current verified copy is also in `release/InvisibleInk-Android-v0.2.0/InvisibleInk.apk`.
 Copy it to the tablet and open it in My Files to install. Android may ask to allow
 installation from that app. Future builds can update this installation when signed
 with the same debug key. This is a local test build, not a Play Store release.
@@ -39,13 +39,27 @@ idle delay is zero. This lets letters that disappear between strokes be recogniz
 as a phrase. Visual fading and recognition are independent.
 
 Write uses the full writing surface. Mix shows editable prose over a writing area.
-Read shows editable prose. Paragraph inserts a deliberate line break. Pending ink
+Read shows editable prose. The bottom-right **+ Paragraph** button inserts a deliberate
+line break and confirms the new paragraph with a brief message and tactile feedback.
+Handwriting already written stays before the break; subsequent handwriting starts
+after it, even if recognition is still running. Keyboard Enter follows the same rule.
+Recognition line wrapping is joined with spaces rather than creating extra paragraphs.
+Pending ink
 keeps its captured insertion destination when you type elsewhere. Date ranges are
 retained in metadata; the current reading UI displays a section date summary.
 
 The book menu renames books and sections, moves a section to trash, restores it,
 and exports the current section's text using Android's share chooser. `Undo ink`
 removes the last unrecognized stroke; a pen eraser tap invokes the same action.
+
+Turn on **Dark mode** in the library or Settings. The preference is remembered on
+this device and covers the paper, pen, text and dialogs. Write mode has a short
+excerpt above the paper showing the insertion point, current paragraph number and
+paragraph breaks (¶); these preview marks do not enter your saved writing.
+Use **Rename section** or **Reorder sections** at the top of a book, or the
+**Rename / reorder** option inside Sections. The manager's arrows move sections
+earlier/later and preserve their text, pending ink, dates and selection. An empty
+section name returns to the untitled label.
 
 `Backup and import` is available in the library and book menu. Save a full library
 backup using Android's file picker; the JSON includes text, pending handwriting,
@@ -62,7 +76,7 @@ and unfinished Windows ink are not included. Full Android backups preserve the
 metadata and pending ink for Android writing. Import files currently have a 32 MB limit.
 
 Current verification: APK build and Android lint passed (0 errors), along with
-26 JVM/Robolectric tests and 5 native Android emulator tests. Recognition of the
+33 JVM/Robolectric tests and 6 native Android emulator tests. Recognition of the
 synthetic printed-ink sample also passed with no active network. A landscape
 screenshot and keyboard screenshots in both orientations were inspected. Visible
 pane and toolbar bounds were checked after the keyboard animation. Physical Tab S7+
@@ -77,7 +91,7 @@ atomically replaces the committed file. Recognized text and removal of its input
 ink are committed together. Failed or empty recognition leaves pending ink intact.
 A damaged committed file is reported and preserved rather than silently replaced.
 
-This is not Windows feature parity yet. Shared text/ink undo-redo, section reorder,
+This is not Windows feature parity yet. Shared text/ink undo-redo,
 Windows ink/metadata migration, margin date annotations,
 paper/font options and a polished tablet layout remain follow-up work. Visible
 fading previews use bounded raster layers; at extreme input rates an oldest visual

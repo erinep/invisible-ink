@@ -56,9 +56,10 @@ public final class InkView extends View {
         super(context);
         density = getResources().getDisplayMetrics().density;
         setContentDescription("Handwriting paper. Write with your digital pen; fingers do not draw.");
-        setBackgroundColor(Color.rgb(250, 245, 231));
-        pen.setColor(Color.rgb(43, 39, 35)); pen.setStrokeCap(Paint.Cap.ROUND);
-        ruling.setColor(Color.rgb(225, 218, 200));
+        InkPalette colors = new InkPalette(InkPalette.dark(context));
+        setBackgroundColor(colors.paper);
+        pen.setColor(colors.text); pen.setStrokeCap(Paint.Cap.ROUND);
+        ruling.setColor(colors.line);
     }
     public void bind(Notebook.Section value, Listener callback) {
         finishPartial(); removeCallbacks(settle); clearLayers();

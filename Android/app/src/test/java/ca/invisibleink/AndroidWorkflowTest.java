@@ -183,4 +183,37 @@ public class AndroidWorkflowTest {
         }
         controller.pause().stop().destroy();
     }
+    @Test public void darkAppearanceAndWriteExcerptSurviveRecreation() {
+        app().getSharedPreferences("appearance", 0).edit().putBoolean("dark", true).commit();
+        Notebook.Section section = app().library.selected().selected(); section.text = "A quiet sentence."; section.caret = section.text.length();
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        View decor = controller.get().getWindow().getDecorView();
+        assertNotNull(button(decor, "Light mode"));
+        button(decor, "Untitled book").performClick();
+        android.widget.TextView excerpt = ReflectionHelpers.getField(controller.get(), "excerpt");
+        assertTrue(excerpt.getText().toString().contains("A quiet sentence."));
+        assertEquals(View.VISIBLE, excerpt.getVisibility());
+        assertEquals(new InkPalette(true).text, find(decor, EditText.class).getCurrentTextColor());
+        button(decor, "Read").performClick(); assertEquals(View.GONE, excerpt.getVisibility());
+        button(decor, "Write").performClick(); controller.recreate();
+        assertTrue(InkPalette.dark(controller.get()));
+        controller.pause().stop().destroy();
+    }
+    @Test public void renameAndMoveSectionThroughManagerPreserveItsText() {
+        Notebook.Book book = app().library.selected(); Notebook.Section second = new Notebook.Section();
+        second.text = "Keep this section"; book.sections.add(second);
+        ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
+        View decor = controller.get().getWindow().getDecorView(); button(decor, "Untitled book").performClick();
+        button(decor, "Rename section").performClick();
+        android.app.AlertDialog rename = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        find(rename.getWindow().getDecorView(), EditText.class).setText("Opening");
+        rename.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals("Opening", book.selected().title);
+        button(decor, "Reorder sections").performClick();
+        android.app.AlertDialog manager = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        button(manager.getWindow().getDecorView(), "↓").performClick();
+        assertSame(second, book.sections.get(0)); assertEquals("Keep this section", second.text);
+        manager.dismiss(); controller.pause().stop().destroy();
+    }
 }
