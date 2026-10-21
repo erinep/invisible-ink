@@ -1,5 +1,9 @@
 # Invisible Ink Android plan
 
+**Current task:** the October 20–21 foundation review is tracked in
+[ANDROID_FOUNDATION_PLAN.md](ANDROID_FOUNDATION_PLAN.md). Its scope and overnight
+cutoff supersede the historical prototype stop instructions below.
+
 Target: Samsung Tab S7+ and Staedtler digital pen. Branch: android.
 Windows baseline: abe52c3 on main. No GitHub publishing.
 
