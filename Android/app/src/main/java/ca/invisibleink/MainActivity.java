@@ -50,7 +50,10 @@ public final class MainActivity extends Activity {
     private long lastStroke;
     private int capturedAnchor;
     private long capturedStart;
-    private android.widget.ToggleButton modeToggle;
+    private android.widget.Switch modeToggle;
+    private TextView writeModeLabel, readModeLabel;
+    private HorizontalScrollView editingBar;
+    private final java.util.Map<Integer,Button> formatButtons=new java.util.HashMap<>();
     private final Runnable autosave = () -> app.save();
     private final Runnable autoRecognize = this::tryAutoRecognition;
     private void tryAutoRecognition() {
@@ -104,7 +107,7 @@ public final class MainActivity extends Activity {
         if (ink != null) { ink.finishPartial(); ink.seal(); }
         handler.removeCallbacks(autoRecognize);
         clearDropMarker(null);
-        modeToggle = null; sectionTabs = null; tabScroll = null;
+        modeToggle = null; editingBar = null; formatButtons.clear(); sectionTabs = null; tabScroll = null;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(colors.desk); root.setPadding(dp(12), dp(8), dp(12), dp(8));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -151,6 +154,7 @@ public final class MainActivity extends Activity {
         settings.setContentDescription("Settings and options"); settings.setTooltipText("Settings and options");
         settings.setOnClickListener(v -> deskMenu()); tabBar.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(44)));
         root.addView(tabBar,new LinearLayout.LayoutParams(-1,-2)); fillSectionTabs(true);
+        createEditingBar();
         excerpt = label("", 16); excerpt.setPadding(dp(12), dp(8), dp(12), dp(8));
         excerpt.setMaxLines(4); excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);
         excerpt.setBackgroundColor(colors.paper); root.addView(excerpt);
@@ -182,7 +186,7 @@ public final class MainActivity extends Activity {
                 if (ink != null) ink.seal();
                 handler.removeCallbacks(autosave); handler.postDelayed(autosave, 400);
             }
-            @Override public void afterTextChanged(Editable s) { }
+            @Override public void afterTextChanged(Editable s) { if(!updating) { renderStyles(); updateEditingControls(); } }
         });
         writingArea.addView(editor);
         ink = new InkView(this); writingArea.addView(ink);
@@ -216,16 +220,17 @@ public final class MainActivity extends Activity {
         ink.timing(book.idleMillis, book.fadeMillis, book.manual);
         if (app.recognitionPaused(section)) ink.reloadPending();
         LinearLayout controls = row();
-        modeToggle = new android.widget.ToggleButton(this);
-        modeToggle.setTextOff("Write"); modeToggle.setTextOn("Read"); modeToggle.setAllCaps(false);
-        modeToggle.setMinHeight(dp(48)); modeToggle.setMinWidth(dp(90));
+        LinearLayout modeControl=row(); modeControl.setPadding(dp(8),0,dp(12),0);
+        writeModeLabel=label("Write",16);readModeLabel=label("Read",16);
+        modeToggle = new android.widget.Switch(this); modeToggle.setShowText(false);
+        modeToggle.setMinHeight(dp(48)); modeToggle.setPadding(dp(10),0,dp(10),0);
         modeToggle.setContentDescription("Read / Write mode"); modeToggle.setChecked(mode.equals("Read"));
-        modeToggle.setBackgroundTintList(new android.content.res.ColorStateList(
-                new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{colors.selected,colors.button}));
-        modeToggle.setTextColor(new android.content.res.ColorStateList(
-                new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{colors.selectedText,colors.text}));
-        modeToggle.setOnCheckedChangeListener((v,checked) -> { mode = checked ? "Read" : "Write"; applyMode(); });
-        controls.addView(modeToggle);
+        modeToggle.setThumbTintList(new android.content.res.ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{colors.selected,colors.text}));
+        modeToggle.setOnCheckedChangeListener((v,checked) -> { mode=checked?"Read":"Write";applyMode(); });
+        writeModeLabel.setOnClickListener(v -> modeToggle.setChecked(false));
+        readModeLabel.setOnClickListener(v -> modeToggle.setChecked(true));
+        modeControl.addView(writeModeLabel);modeControl.addView(modeToggle);modeControl.addView(readModeLabel);controls.addView(modeControl);
         controls.addView(button("Save ink", () -> recognize(true)));
         controls.addView(button("Undo", () -> undo(false)));
         controls.addView(button("Redo", () -> undo(true)));
@@ -238,7 +243,12 @@ public final class MainActivity extends Activity {
     }
     private void applyMode() {
         if (ink == null) return;
-        if (modeToggle != null) modeToggle.setChecked(mode.equals("Read"));
+        if (modeToggle != null) {
+            modeToggle.setChecked(mode.equals("Read"));
+            writeModeLabel.setTypeface(Typeface.DEFAULT,mode.equals("Write")?Typeface.BOLD:Typeface.NORMAL);
+            readModeLabel.setTypeface(Typeface.DEFAULT,mode.equals("Read")?Typeface.BOLD:Typeface.NORMAL);
+        }
+        if(editingBar!=null)editingBar.setVisibility(mode.equals("Read")?View.VISIBLE:View.GONE);
         ink.finishPartial(); ink.seal();
         editor.setVisibility(mode.equals("Write") ? View.GONE : View.VISIBLE);
         updateChrome();
@@ -250,7 +260,75 @@ public final class MainActivity extends Activity {
             ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
                     .hideSoftInputFromWindow(editor.getWindowToken(), 0);
         }
+        renderStyles(); updateEditingControls();
         writingArea.requestLayout();
+    }
+    private void createEditingBar() {
+        editingBar=new HorizontalScrollView(this);editingBar.setHorizontalScrollBarEnabled(false);
+        LinearLayout tools=row();tools.setPadding(dp(6),0,dp(6),0);
+        android.graphics.drawable.GradientDrawable background=new android.graphics.drawable.GradientDrawable();
+        background.setColor(colors.button);background.setCornerRadius(dp(18));editingBar.setBackground(background);
+        String[] names={"B","I","U"};int[] bits={TextFormatting.BOLD,TextFormatting.ITALIC,TextFormatting.UNDERLINE};
+        for(int i=0;i<bits.length;i++) {
+            final int bit=bits[i];Button control=editTool(names[i],() -> formatSelection(bit));
+            control.setContentDescription(i==0?"Bold":i==1?"Italic":"Underline");
+            if(i==0)control.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
+            if(i==1)control.setTypeface(Typeface.DEFAULT,Typeface.ITALIC);
+            if(i==2)control.setPaintFlags(control.getPaintFlags()|android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+            formatButtons.put(bit,control);tools.addView(control);
+        }
+        tools.addView(editTool("Select all",() -> editor.onTextContextMenuItem(android.R.id.selectAll)));
+        tools.addView(editTool("Cut",() -> editor.onTextContextMenuItem(android.R.id.cut)));
+        tools.addView(editTool("Copy",() -> editor.onTextContextMenuItem(android.R.id.copy)));
+        tools.addView(editTool("Paste",() -> editor.onTextContextMenuItem(android.R.id.pasteAsPlainText)));
+        tools.addView(editTool("• List",() -> editParagraphs("bullet")));
+        tools.addView(editTool("1. List",() -> editParagraphs("number")));
+        tools.addView(editTool("Indent",() -> editParagraphs("indent")));
+        tools.addView(editTool("Outdent",() -> editParagraphs("outdent")));
+        editingBar.addView(tools);root.addView(editingBar,new LinearLayout.LayoutParams(-1,-2));
+    }
+    private Button editTool(String title,Runnable action) {
+        Button control=button(title,action);control.setTextSize(15);control.setTypeface(Typeface.DEFAULT);
+        control.setMinWidth(dp(44));control.setMinimumWidth(dp(44));control.setMinHeight(dp(44));control.setMinimumHeight(dp(44));
+        control.setPadding(dp(12),dp(4),dp(12),dp(4));control.setStateListAnimator(null);control.setElevation(0);
+        control.setTooltipText(title);return control;
+    }
+    private void formatSelection(int bit) {
+        int start=Math.max(0,Math.min(editor.getSelectionStart(),editor.getSelectionEnd()));
+        int end=Math.max(start,Math.max(editor.getSelectionStart(),editor.getSelectionEnd()));
+        if(start==end)return;
+        Notebook.Section before=section.copy();TextFormatting.toggle(section,start,end,bit);
+        app.record(before,section,"Formatting",false);renderStyles();updateEditingControls();app.save();
+    }
+    private void editParagraphs(String action) {
+        int start=Math.max(0,Math.min(editor.getSelectionStart(),editor.getSelectionEnd()));
+        int end=Math.max(start,Math.max(editor.getSelectionStart(),editor.getSelectionEnd()));
+        Notebook.Section before=section.copy();int[] range=ParagraphEditing.apply(section,start,end,action,System.currentTimeMillis());
+        app.record(before,section,"Paragraph layout",false);refresh();
+        editor.setSelection(range[0],range[1]);app.save();
+    }
+    private static final class InkStyleSpan extends android.text.style.StyleSpan { InkStyleSpan(int style){super(style);} }
+    private static final class InkUnderlineSpan extends android.text.style.UnderlineSpan { }
+    private void renderStyles() {
+        if(editor==null || section==null)return;
+        Editable text=editor.getText();
+        for(InkStyleSpan span:text.getSpans(0,text.length(),InkStyleSpan.class))text.removeSpan(span);
+        for(InkUnderlineSpan span:text.getSpans(0,text.length(),InkUnderlineSpan.class))text.removeSpan(span);
+        for(TextFormatting.Run run:section.styles) {
+            if(run.start<0 || run.start+run.length>text.length())continue;
+            int type=((run.bits&1)!=0?Typeface.BOLD:0)|((run.bits&2)!=0?Typeface.ITALIC:0);
+            if(type!=0)text.setSpan(new InkStyleSpan(type),run.start,run.start+run.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if((run.bits&4)!=0)text.setSpan(new InkUnderlineSpan(),run.start,run.start+run.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+    }
+    private void updateEditingControls() {
+        if(editor==null || section==null)return;
+        int start=Math.max(0,Math.min(editor.getSelectionStart(),editor.getSelectionEnd()));
+        int end=Math.max(start,Math.max(editor.getSelectionStart(),editor.getSelectionEnd()));
+        for(java.util.Map.Entry<Integer,Button> item:formatButtons.entrySet()) {
+            item.getValue().setEnabled(end>start);item.getValue().setAlpha(end>start?1:.4f);
+            item.getValue().setSelected(TextFormatting.all(section.styles,start,end,item.getKey()));
+        }
     }
     private void updateChrome() {
         if (heading != null) heading.setVisibility(keyboardShown ? View.GONE : View.VISIBLE);
@@ -283,7 +361,7 @@ public final class MainActivity extends Activity {
             DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
             dateText = format.format(new Date(first.started)) + " – " + format.format(new Date(last.ended));
         }
-        dates.setText(dateText); ink.syncPending(); updateExcerpt();
+        dates.setText(dateText); ink.syncPending(); renderStyles(); updateEditingControls(); updateExcerpt();
     }
     private void updateExcerpt() {
         if (excerpt != null && section != null) excerpt.setText(getString(R.string.write_excerpt,
@@ -755,7 +833,7 @@ public final class MainActivity extends Activity {
             super.onSelectionChanged(start, end);
             if (!updating && section != null) {
                 section.caret = Math.max(0, start);
-                updateExcerpt();
+                updateExcerpt(); updateEditingControls();
                 if (ink != null && !ink.isWriting()) ink.seal();
             }
         }

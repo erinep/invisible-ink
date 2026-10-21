@@ -11,7 +11,7 @@ Run `./Build-Android.ps1 -Verify` from the project root in PowerShell. It builds
 APK, runs JVM/Robolectric tests and Android lint. The APK is at
 `Android/app/build/outputs/apk/debug/app-debug.apk`.
 
-The v0.3 handoff copy is `release/InvisibleInk-Android-v0.3.0/InvisibleInk.apk`.
+The archived v0.3 handoff copy (before the live USB toolbar updates) is `release/InvisibleInk-Android-v0.3.0/InvisibleInk.apk`.
 Copy it to the tablet and open it in My Files. Install over the existing app to keep
 its private library. Do not uninstall first. App identity and local debug signing key
 are unchanged; this is a local test build, not a Play Store release.
@@ -30,7 +30,7 @@ First section. Existing books, including untitled ones, are preserved.
 
 Write provides the pen surface and a short excerpt of surrounding text, insertion
 marker and paragraph number. Preview paragraph marks are not part of stored text.
-The single Read/Write toggle switches modes. Read shows full editable prose: select a location or fix words there, then return
+A real switch between Write and Read labels changes modes. Read shows full editable prose: select a location or fix words there, then return
 to Write to continue at that cursor. The Android Mix mode has been removed.
 
 Sections appear as a flat tab strip at the top of the paper. The fixed left ‹ button
@@ -65,6 +65,21 @@ A pen eraser tap removes the last unrecognized stroke; this is undoable, not spa
 erasing. Automatic strike-through deletion and paragraph inference are not enabled:
 uncertain gestures must not discard writing. See ANDROID_CORRECTION_DESIGN.md.
 No custom spellchecker, automatic rewriting or cloud service has been added.
+
+## Read editing bar (current USB build v0.4)
+
+Read has a compact bar for B / I / U, Select all, Cut / Copy / Paste, bullets,
+numbered lists and indentation. Select text before applying bold, italic or underline;
+paragraph tools apply to the current or selected paragraphs. Undo/redo covers these
+edits. Paste uses plain text; imported rich clipboard styling is not supported.
+Fonts, colors, paragraph alignment and a full word-processing feature set are not
+part of this first editing bar. Write keeps its uncluttered excerpt and ink surface.
+
+Character formatting is saved as optional validated ranges alongside text and moves
+with typing, deletion and recognition. Existing libraries without ranges open as
+plain text. Native spans are rebuilt from that stored model on reopening, not kept
+only in the view. Version code is now 4 (0.4.0), preventing ordinary installation of
+older APKs over formatted writing. Use Update-Tablet.ps1 for the current build.
 
 ## Recovery and boundaries
 

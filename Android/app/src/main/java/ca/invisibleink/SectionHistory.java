@@ -59,12 +59,13 @@ public final class SectionHistory {
     static void apply(Notebook.Section section, Notebook.Section snapshot) {
         Notebook.Section copy = snapshot.copy();
         section.text = copy.text; section.caret = copy.caret;
+        section.styles.clear(); section.styles.addAll(copy.styles);
         section.pending.clear(); section.pending.addAll(copy.pending);
         section.entries.clear(); section.entries.addAll(copy.entries);
         // Renaming, reordering and trash are outside document edit history.
     }
     private static boolean sameDocument(Notebook.Section a, Notebook.Section b) {
-        if (!a.text.equals(b.text) || a.pending.size() != b.pending.size()) return false;
+        if (!a.text.equals(b.text) || a.pending.size() != b.pending.size() || !TextFormatting.equal(a.styles,b.styles)) return false;
         for (int i = 0; i < a.pending.size(); i++) {
             Notebook.Group x = a.pending.get(i), y = b.pending.get(i);
             if (!x.id.equals(y.id) || x.anchor != y.anchor || x.strokes.size() != y.strokes.size()) return false;

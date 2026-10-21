@@ -322,3 +322,29 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   recreation, keyboard layouts, settings/menu actions, tab drag and writing recovery.
   Inspected toggle-gear.png in dark mode.
 - Installed successfully on R52NB0BKGZK, retained app data and opened the updated app.
+
+### Direct USB follow-up — editing bar and real labeled switch (v0.4)
+
+- Added a compact Read-only bar: selection-based B/I/U, Select all, Cut/Copy/plain
+  Paste, bullets, numbered lists, indentation/outdent. Write stays uncluttered.
+  Existing bottom undo/redo also reverses character styling and paragraph layout.
+- Added durable, validated optional style runs to section snapshots/storage. They
+  copy deeply, shift with typing/deletion/recognition, merge adjacent equivalent
+  ranges, preserve other style bits during toggles, and participate in shared
+  history. Older libraries load with no styles. Bumped versionCode to 4 / 0.4.0 to
+  prevent ordinary installs of older code over formatted writing. No export work.
+- Replaced the changing-label ToggleButton with an actual Switch between persistent
+  Write and Read labels; active label is emphasized. Mode lifecycle behavior kept.
+- 50 JVM/Robolectric tests pass with build/lint. Added six model/storage/undo tests
+  for overlapping styles, inheritance, recognition offsets, old JSON compatibility,
+  invalid style rejection and paragraph edits preserving pending ink destinations.
+- Full native suite OK (12 tests). New workflow verifies B spans, formatting undo/
+  redo, bullet insertion/undo, clipboard copy/plain paste/undo, pending anchors,
+  recreation and saved style ranges. Keyboard geometry in both orientations and
+  existing recognition, tabs/drag, recovery and menu checks pass. Inspected dark
+  read-editing-bar.png and light editing-keyboard.png; Android's transient clipboard
+  preview overlay is visible in these test captures, not an app control.
+- Installed successfully on physical R52NB0BKGZK with writing retained and opened.
+  This first bar does not implement fonts/colors/alignment or incoming rich clipboard
+  formatting. B/I/U require a nonempty selection; text inserted at styled positions
+  inherits surrounding style. Current source and USB build supersede archived v0.3.

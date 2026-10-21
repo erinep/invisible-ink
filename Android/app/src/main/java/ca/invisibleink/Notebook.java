@@ -49,6 +49,7 @@ public final class Notebook {
         public int caret;
         public final List<Group> pending = new ArrayList<>();
         public final List<Entry> entries = new ArrayList<>();
+        public final List<TextFormatting.Run> styles = new ArrayList<>();
         public Group findGroup(String groupId) {
             for (Group group : pending) if (group.id.equals(groupId)) return group;
             return null;
@@ -56,6 +57,7 @@ public final class Notebook {
         public Section copy() {
             Section result = new Section(); result.id = id; result.title = title;
             result.text = text; result.caret = caret; result.trashed = trashed;
+            for(TextFormatting.Run r:styles)result.styles.add(new TextFormatting.Run(r.start,r.length,r.bits));
             for (Group group : pending) result.pending.add(group.copy());
             for (Entry e : entries) result.entries.add(new Entry(e.start, e.length, e.started, e.ended));
             return result;
@@ -74,6 +76,7 @@ public final class Notebook {
         public void replace(int start, int before, String inserted, long when) {
             if (start < 0 || before < 0 || start + before > text.length())
                 throw new IllegalArgumentException("Invalid edit range");
+            TextFormatting.replace(this,start,before,inserted.length());
             for (Group group : pending)
                 group.anchor = move(group.anchor, start, before, inserted.length());
             List<Entry> surviving = new ArrayList<>();

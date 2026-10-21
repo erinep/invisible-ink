@@ -47,6 +47,9 @@ public final class NotebookStore {
             for (Notebook.Section section : book.sections) {
                 JSONObject s = new JSONObject().put("id", section.id).put("title", section.title)
                         .put("text", section.text).put("caret", section.caret).put("trashed", section.trashed);
+                JSONArray styles=new JSONArray();
+                for(TextFormatting.Run r:section.styles)styles.put(new JSONArray().put(r.start).put(r.length).put(r.bits));
+                s.put("styles",styles);
                 sections.put(s); JSONArray groups = new JSONArray(); s.put("pending", groups);
                 for (Notebook.Group group : section.pending) {
                     JSONObject g = new JSONObject().put("id", group.id).put("anchor", group.anchor)
@@ -88,6 +91,14 @@ public final class NotebookStore {
                 if (section.id.isEmpty() || !sectionIds.add(section.id)) throw new JSONException("Duplicate or empty section ID");
                 section.text = s.getString("text"); section.trashed = s.getBoolean("trashed");
                 section.caret = Math.max(0, Math.min(section.text.length(), s.getInt("caret")));
+                JSONArray styles=s.optJSONArray("styles");int previousEnd=0;
+                if(s.has("styles") && styles==null)throw new JSONException("Invalid text styles");
+                if(styles!=null)for(int ri=0;ri<styles.length();ri++) {
+                    JSONArray r=styles.getJSONArray(ri);int start=r.getInt(0),length=r.getInt(1),bits=r.getInt(2);
+                    if(start<previousEnd || length<=0 || start>section.text.length() || length>section.text.length()-start || bits<=0 || bits>7)
+                        throw new JSONException("Invalid text style range");
+                    section.styles.add(new TextFormatting.Run(start,length,bits));previousEnd=start+length;
+                }
                 book.sections.add(section); JSONArray groups = s.getJSONArray("pending");
                 java.util.Set<String> groupIds = new java.util.HashSet<>();
                 java.util.Set<String> strokeIds = new java.util.HashSet<>();

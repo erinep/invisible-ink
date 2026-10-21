@@ -1,4 +1,9 @@
-# Invisible Ink Android — version 0.3
+# Invisible Ink Android — archived version 0.3 handoff
+
+Current direct-USB build is v0.4.0 with browser-style tabs, a labeled Write/Read
+switch, top-right gear and durable Read editing toolbar. See Android/README.md and
+the latest ANDROID_FOUNDATION_PLAN.md entries. The APK described below is the
+archived overnight baseline and predates these live tablet updates.
 
 The installable update is **release / InvisibleInk-Android-v0.3.0 / InvisibleInk.apk**.
 This is the October 20–21 foundation fix-up. Source and commits are local on android;

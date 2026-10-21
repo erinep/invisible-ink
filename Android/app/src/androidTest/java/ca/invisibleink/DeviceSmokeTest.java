@@ -51,15 +51,15 @@ public class DeviceSmokeTest {
         }
         fail("Timed out awaiting Android operation: " + app().recognitionStatus);
     }
-    private android.widget.ToggleButton toggle(View root) {
-        if(root instanceof android.widget.ToggleButton)return (android.widget.ToggleButton)root;
+    private android.widget.Switch toggle(View root) {
+        if(root instanceof android.widget.Switch)return (android.widget.Switch)root;
         if(root instanceof ViewGroup)for(int i=0;i<((ViewGroup)root).getChildCount();i++) {
-            android.widget.ToggleButton found=toggle(((ViewGroup)root).getChildAt(i));if(found!=null)return found;
+            android.widget.Switch found=toggle(((ViewGroup)root).getChildAt(i));if(found!=null)return found;
         }
         return null;
     }
     private void mode(View root,String value) {
-        android.widget.ToggleButton control=toggle(root); assertNotNull(control);
+        android.widget.Switch control=toggle(root); assertNotNull(control);
         if(control.isChecked()!=value.equals("Read"))control.performClick();
     }
     private Button button(View view, String text) {
@@ -238,6 +238,47 @@ public class DeviceSmokeTest {
         }
         await(() -> !app().unsaved(),10000);
         assertEquals(first[0].id,new NotebookStore(app().getFilesDir()).read().selected().sections.get(2).id);
+    }
+    @Test public void readToolbarFormattingListsClipboardAndLabeledSwitchSurviveSaving() throws Exception {
+        String name="Editing check " + Notebook.id();Notebook.Section[] section={null};
+        main(() -> {
+            Notebook.Book book=new Notebook.Book();book.title=name;book.manual=true;section[0]=book.selected();
+            section[0].text="Alpha beta\nSecond line";
+            Notebook.Group group=new Notebook.Group();group.anchor=6;group.strokes.add(stroke(1,2,3,4));section[0].pending.add(group);
+            app().library.books.add(book);app().library.selectedBook=book.id;app().save();
+        });
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> {
+                View root=activity.getWindow().getDecorView();button(root,name).performClick();
+                assertNotNull(textContaining(root,"Write"));assertNotNull(textContaining(root,"Read"));
+                assertFalse(toggle(root).isChecked());mode(root,"Read");
+                EditText text=editor(root);text.setSelection(0,5);button(root,"B").performClick();
+                assertTrue(TextFormatting.all(section[0].styles,0,5,1));
+                assertTrue(text.getText().getSpans(0,5,android.text.style.StyleSpan.class).length>0);
+                button(root,"Undo").performClick();assertTrue(section[0].styles.isEmpty());button(root,"Redo").performClick();
+                text.setSelection(0,section[0].text.length());button(root,"• List").performClick();
+                assertEquals("• Alpha beta\n• Second line",section[0].text);button(root,"Undo").performClick();
+                assertEquals("Alpha beta\nSecond line",section[0].text);assertEquals(6,section[0].pending.get(0).anchor);
+                text.setSelection(0,5);button(root,"Copy").performClick();text.setSelection(section[0].text.length());
+                button(root,"Paste").performClick();assertTrue(section[0].text.endsWith("lineAlpha"));button(root,"Undo").performClick();
+                assertEquals("Alpha beta\nSecond line",section[0].text);
+            });
+            scenario.recreate();
+            scenario.onActivity(activity -> {
+                View root=activity.getWindow().getDecorView();assertTrue(toggle(root).isChecked());
+                assertTrue(TextFormatting.all(section[0].styles,0,5,1));
+                assertTrue(editor(root).getText().getSpans(0,5,android.text.style.StyleSpan.class).length>0);
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(300);
+            Bitmap preview=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"read-editing-bar.png"))) {
+                assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,stream));
+            }
+            preview.recycle();
+        }
+        await(() -> !app().unsaved(),10000);
+        Notebook.Section saved=new NotebookStore(app().getFilesDir()).read().selected().selected();
+        assertTrue(TextFormatting.all(saved.styles,0,5,1));assertEquals(1,saved.pending.size());
     }
     @Test public void darkPreviewParagraphAndSectionControlsPreserveInk() throws Exception {
         final Notebook.Book[] draft = {null}; final Notebook.Section[] first = {null}, second = {null};

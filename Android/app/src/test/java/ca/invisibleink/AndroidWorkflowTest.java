@@ -49,7 +49,7 @@ public class AndroidWorkflowTest {
         return null;
     }
     private void mode(View root,String value) {
-        android.widget.ToggleButton toggle=find(root,android.widget.ToggleButton.class);
+        android.widget.Switch toggle=find(root,android.widget.Switch.class);
         assertNotNull(toggle); if(toggle.isChecked()!=value.equals("Read"))toggle.performClick();
     }
     private Button button(View view, String text) {
@@ -120,7 +120,7 @@ public class AndroidWorkflowTest {
         android.os.Bundle state=new android.os.Bundle(); state.putString("mode","Mix"); state.putBoolean("library",false);
         ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).create(state).start().resume().visible();
         View decor=controller.get().getWindow().getDecorView();
-        assertNull(button(decor,"Mix")); assertFalse(find(decor,android.widget.ToggleButton.class).isChecked());
+        assertNull(button(decor,"Mix")); assertFalse(find(decor,android.widget.Switch.class).isChecked());
         assertEquals(View.GONE,find(decor,EditText.class).getVisibility());
         assertEquals("Keep these words",section.text); assertEquals(4,section.caret);
         controller.pause().stop().destroy();
