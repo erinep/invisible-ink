@@ -279,3 +279,7 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   is ready at Android/app/build/outputs/apk/debug/app-debug.apk. User asked to
   reconnect/unlock; NEXT run Update-Tablet.ps1 -Serial R52NB0BKGZK -SkipBuild.
   Do not claim this follow-up was installed until that command succeeds.
+
+- Quick-tab update subsequently installed successfully on R52NB0BKGZK after USB
+  debugging reconnected. ADB replacement install returned Success and MainActivity
+  opened. This resolves the pending tablet installation recorded above.
