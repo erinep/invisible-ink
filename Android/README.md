@@ -30,7 +30,7 @@ First section. Existing books, including untitled ones, are preserved.
 
 Write provides the pen surface and a short excerpt of surrounding text, insertion
 marker and paragraph number. Preview paragraph marks are not part of stored text.
-Read shows full editable prose: select a location or fix words there, then return
+The single Read/Write toggle switches modes. Read shows full editable prose: select a location or fix words there, then return
 to Write to continue at that cursor. The Android Mix mode has been removed.
 
 Sections appear as a flat tab strip at the top of the paper. The fixed left ‹ button
@@ -40,7 +40,7 @@ reorder immediately; no long press is required. Dropping on the left/right half 
 another tab inserts before/after it and saves. One insertion line follows the drop
 edge and is excluded from the drag shadow. Screen readers retain earlier/later
 actions. Library, New section, Manage sections, Writing settings and book renaming
-are in the bottom ⋯ menu. Manage sections contains rename, recoverable trash and
+are in the fixed top-right gear menu. Manage sections contains rename, recoverable trash and
 restore. Keep at least one active section per book. Dark mode is in the library/settings.
 
 Fingers do not draw. Completed pen strokes save in the background. Save ink explicitly

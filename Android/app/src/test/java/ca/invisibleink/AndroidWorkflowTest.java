@@ -48,6 +48,10 @@ public class AndroidWorkflowTest {
         }
         return null;
     }
+    private void mode(View root,String value) {
+        android.widget.ToggleButton toggle=find(root,android.widget.ToggleButton.class);
+        assertNotNull(toggle); if(toggle.isChecked()!=value.equals("Read"))toggle.performClick();
+    }
     private Button button(View view, String text) {
         if (view instanceof Button && ((Button)view).getText().toString().equals(text)) return (Button)view;
         if (view instanceof ViewGroup) {
@@ -69,7 +73,7 @@ public class AndroidWorkflowTest {
     @Test public void sharedUndoSurvivesRecreationAndPausesRestoredInk() {
         ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
         View decor = controller.get().getWindow().getDecorView();
-        button(decor, "Untitled book").performClick(); button(decor, "Read").performClick();
+        button(decor, "Untitled book").performClick(); mode(decor,"Read");
         EditText editor = find(decor, EditText.class); editor.setText("My words");
         Notebook.Section section = app().library.selected().selected();
         button(decor, "Undo").performClick(); assertEquals("",section.text);
@@ -108,7 +112,7 @@ public class AndroidWorkflowTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals(1,app().library.books.size()); assertEquals("My journal",app().library.selected().title);
         assertEquals("Opening thoughts",app().library.selected().selected().title);
-        assertNotNull(button(decor,"⋯")); assertNull(button(decor,"Backup and import"));
+        assertNotNull(find(decor,android.widget.ImageButton.class)); assertNull(button(decor,"Backup and import"));
         controller.pause().stop().destroy();
     }
     @Test public void legacyMixRecreationOpensWriteWithoutChangingWriting() {
@@ -116,7 +120,7 @@ public class AndroidWorkflowTest {
         android.os.Bundle state=new android.os.Bundle(); state.putString("mode","Mix"); state.putBoolean("library",false);
         ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).create(state).start().resume().visible();
         View decor=controller.get().getWindow().getDecorView();
-        assertNull(button(decor,"Mix")); assertTrue(button(decor,"Write").isSelected());
+        assertNull(button(decor,"Mix")); assertFalse(find(decor,android.widget.ToggleButton.class).isChecked());
         assertEquals(View.GONE,find(decor,EditText.class).getVisibility());
         assertEquals("Keep these words",section.text); assertEquals(4,section.caret);
         controller.pause().stop().destroy();
@@ -242,7 +246,7 @@ public class AndroidWorkflowTest {
         ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity activity = controller.get(); View decor = activity.getWindow().getDecorView();
         button(decor, "Untitled book").performClick();
-        assertNull(button(decor, "Mix")); button(decor, "Read").performClick();
+        assertNull(button(decor, "Mix")); mode(decor,"Read");
         EditText editor = find(decor, EditText.class); editor.setText("A saved paragraph.\nSecond line.");
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500));
         assertEquals(editor.getText().toString(), app().library.selected().selected().text);
@@ -296,8 +300,8 @@ public class AndroidWorkflowTest {
         assertTrue(excerpt.getText().toString().contains("A quiet sentence."));
         assertEquals(View.VISIBLE, excerpt.getVisibility());
         assertEquals(new InkPalette(true).text, find(decor, EditText.class).getCurrentTextColor());
-        button(decor, "Read").performClick(); assertEquals(View.GONE, excerpt.getVisibility());
-        button(decor, "Write").performClick(); controller.recreate();
+        mode(decor,"Read"); assertEquals(View.GONE, excerpt.getVisibility());
+        mode(decor,"Write"); controller.recreate();
         assertTrue(InkPalette.dark(controller.get()));
         controller.pause().stop().destroy();
     }

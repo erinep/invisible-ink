@@ -308,3 +308,17 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   drag, exactly one marker while hovering, clean drop, preserved writing and keyboard
   layouts. Inspected browser-tab-marker.png: one insertion edge and clean ghost.
 - Installed successfully on physical R52NB0BKGZK and opened; existing writing retained.
+
+### Direct USB follow-up — mode toggle and gear
+
+- Replaced separate Write/Read buttons with one native ToggleButton, showing the
+  current mode and toggling on tap. Existing ink sealing, excerpt visibility, editor
+  visibility, keyboard dismissal and saved mode state use the same applyMode path.
+- Replaced bottom ⋯ with a vector gear, fixed at the right of the tab row while tabs
+  scroll. Accessible label Settings and options; menu actions unchanged. Gear is a
+  code-native vector with palette tint for light/dark appearance.
+- Build/lint and 44 JVM/Robolectric tests pass. Updated mode UI tests to operate the
+  toggle. Full native suite OK (11 tests), including checked Read state after
+  recreation, keyboard layouts, settings/menu actions, tab drag and writing recovery.
+  Inspected toggle-gear.png in dark mode.
+- Installed successfully on R52NB0BKGZK, retained app data and opened the updated app.

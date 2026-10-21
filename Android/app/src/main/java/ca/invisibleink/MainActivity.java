@@ -50,7 +50,7 @@ public final class MainActivity extends Activity {
     private long lastStroke;
     private int capturedAnchor;
     private long capturedStart;
-    private final java.util.Map<String, Button> modeButtons = new java.util.HashMap<>();
+    private android.widget.ToggleButton modeToggle;
     private final Runnable autosave = () -> app.save();
     private final Runnable autoRecognize = this::tryAutoRecognition;
     private void tryAutoRecognition() {
@@ -104,7 +104,7 @@ public final class MainActivity extends Activity {
         if (ink != null) { ink.finishPartial(); ink.seal(); }
         handler.removeCallbacks(autoRecognize);
         clearDropMarker(null);
-        modeButtons.clear(); sectionTabs = null; tabScroll = null;
+        modeToggle = null; sectionTabs = null; tabScroll = null;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(colors.desk); root.setPadding(dp(12), dp(8), dp(12), dp(8));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -145,6 +145,11 @@ public final class MainActivity extends Activity {
         Button back = tabControl("‹", () -> { saveNow(); showLibrary(); });
         back.setContentDescription("Back to notebooks"); tabBar.addView(back, new LinearLayout.LayoutParams(dp(48),dp(44)));
         tabBar.addView(tabScroll,new LinearLayout.LayoutParams(0,-2,1));
+        android.widget.ImageButton settings = new android.widget.ImageButton(this);
+        settings.setImageResource(R.drawable.ic_settings); settings.setImageTintList(android.content.res.ColorStateList.valueOf(colors.text));
+        settings.setBackgroundColor(Color.TRANSPARENT); settings.setPadding(dp(12),dp(10),dp(12),dp(10));
+        settings.setContentDescription("Settings and options"); settings.setTooltipText("Settings and options");
+        settings.setOnClickListener(v -> deskMenu()); tabBar.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(44)));
         root.addView(tabBar,new LinearLayout.LayoutParams(-1,-2)); fillSectionTabs(true);
         excerpt = label("", 16); excerpt.setPadding(dp(12), dp(8), dp(12), dp(8));
         excerpt.setMaxLines(4); excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -211,14 +216,19 @@ public final class MainActivity extends Activity {
         ink.timing(book.idleMillis, book.fadeMillis, book.manual);
         if (app.recognitionPaused(section)) ink.reloadPending();
         LinearLayout controls = row();
-        for (String name : new String[]{"Write", "Read"}) {
-            Button choice = button(name, () -> { mode = name; applyMode(); });
-            modeButtons.put(name, choice); controls.addView(choice);
-        }
+        modeToggle = new android.widget.ToggleButton(this);
+        modeToggle.setTextOff("Write"); modeToggle.setTextOn("Read"); modeToggle.setAllCaps(false);
+        modeToggle.setMinHeight(dp(48)); modeToggle.setMinWidth(dp(90));
+        modeToggle.setContentDescription("Read / Write mode"); modeToggle.setChecked(mode.equals("Read"));
+        modeToggle.setBackgroundTintList(new android.content.res.ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{colors.selected,colors.button}));
+        modeToggle.setTextColor(new android.content.res.ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{colors.selectedText,colors.text}));
+        modeToggle.setOnCheckedChangeListener((v,checked) -> { mode = checked ? "Read" : "Write"; applyMode(); });
+        controls.addView(modeToggle);
         controls.addView(button("Save ink", () -> recognize(true)));
         controls.addView(button("Undo", () -> undo(false)));
         controls.addView(button("Redo", () -> undo(true)));
-        Button more = button("⋯", this::deskMenu); more.setContentDescription("More options"); controls.addView(more);
         scrollRow(root, controls);
         status = label("", 13); status.setPadding(dp(6), dp(4), dp(6), 0);
         LinearLayout footer = row(); footer.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
@@ -228,8 +238,7 @@ public final class MainActivity extends Activity {
     }
     private void applyMode() {
         if (ink == null) return;
-        for (java.util.Map.Entry<String, Button> choice : modeButtons.entrySet())
-            choice.getValue().setSelected(choice.getKey().equals(mode));
+        if (modeToggle != null) modeToggle.setChecked(mode.equals("Read"));
         ink.finishPartial(); ink.seal();
         editor.setVisibility(mode.equals("Write") ? View.GONE : View.VISIBLE);
         updateChrome();

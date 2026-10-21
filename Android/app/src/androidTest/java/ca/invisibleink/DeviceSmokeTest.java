@@ -51,6 +51,17 @@ public class DeviceSmokeTest {
         }
         fail("Timed out awaiting Android operation: " + app().recognitionStatus);
     }
+    private android.widget.ToggleButton toggle(View root) {
+        if(root instanceof android.widget.ToggleButton)return (android.widget.ToggleButton)root;
+        if(root instanceof ViewGroup)for(int i=0;i<((ViewGroup)root).getChildCount();i++) {
+            android.widget.ToggleButton found=toggle(((ViewGroup)root).getChildAt(i));if(found!=null)return found;
+        }
+        return null;
+    }
+    private void mode(View root,String value) {
+        android.widget.ToggleButton control=toggle(root); assertNotNull(control);
+        if(control.isChecked()!=value.equals("Read"))control.performClick();
+    }
     private Button button(View view, String text) {
         if (view instanceof Button && ((Button)view).getText().toString().equals(text)) return (Button)view;
         if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup)view).getChildCount(); i++) {
@@ -126,7 +137,7 @@ public class DeviceSmokeTest {
                 assertNull(button(root,"Reorder sections")); assertNull(button(root,"Backup and import"));
                 assertEquals("Opening thoughts",app().library.selected().selected().title);
             });
-            click("⋯"); click("Manage sections"); assertNotNull(node("1. Opening thoughts"));
+            click("Settings and options"); click("Manage sections"); assertNotNull(node("1. Opening thoughts"));
             Bitmap preview=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
             try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"sections-navigator.png"))) {
                 assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,stream));
@@ -151,16 +162,16 @@ public class DeviceSmokeTest {
             enter("Name","Second passage"); click("Save");
             main(() -> { assertEquals(2,book[0].sections.size()); assertEquals("Second passage",book[0].selected().title); });
             scenario.onActivity(activity -> {
-                View root=activity.getWindow().getDecorView(); button(root,"Read").performClick();
+                View root=activity.getWindow().getDecorView(); mode(root,"Read");
                 editor(root).setText("Keep this second passage too.");
             });
-            click("⋯"); click("Manage sections"); click("Options for Second passage"); click("Move to trash"); click("Move to trash");
+            click("Settings and options"); click("Manage sections"); click("Options for Second passage"); click("Move to trash"); click("Move to trash");
             main(() -> { assertTrue(book[0].sections.get(1).trashed); assertEquals("Opening",book[0].selected().title); });
-            click("⋯"); click("Manage sections"); click("Restore"); click("Second passage");
+            click("Settings and options"); click("Manage sections"); click("Restore"); click("Second passage");
             main(() -> { assertFalse(book[0].sections.get(1).trashed);
                 assertEquals("Keep this second passage too.",book[0].sections.get(1).text);
                 assertEquals("Preserve the opening words.",book[0].sections.get(0).text); });
-            click("⋯"); click("Writing settings"); assertNotNull(node("Retry saving")); click("Done");
+            click("Settings and options"); click("Writing settings"); assertNotNull(node("Retry saving")); click("Done");
             click("Back to notebooks"); assertNotNull(node("+ New book")); click(name);
             assertNotNull(node("Section: Opening"));
         }
@@ -290,12 +301,16 @@ public class DeviceSmokeTest {
             scenario.onActivity(activity -> {
                 View root = activity.getWindow().getDecorView();
                 button(root, app().library.selected().title).performClick();
-                assertNull(button(root,"Mix")); button(root, "Read").performClick();
+                assertNull(button(root,"Mix")); mode(root,"Read");
                 editor(root).setText("Android runtime check.\nUnicode café 🖋");
             });
             await(() -> app().library.selected().selected().text.contains("Unicode"), 5000);
             scenario.recreate();
-            scenario.onActivity(activity -> assertTrue(editor(activity.getWindow().getDecorView()).getText().toString().contains("Unicode")));
+            scenario.onActivity(activity -> {
+                View root=activity.getWindow().getDecorView();
+                assertTrue(editor(root).getText().toString().contains("Unicode"));
+                assertTrue("Read mode did not survive recreation",toggle(root).isChecked());
+            });
             Bitmap preview = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
             assertNotNull(preview);
             java.io.File directory = app().getExternalFilesDir("previews");
@@ -347,7 +362,7 @@ public class DeviceSmokeTest {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> {
                 View root = activity.getWindow().getDecorView();
-                button(root, app().library.selected().title).performClick(); assertNull(button(root,"Mix")); button(root, "Read").performClick();
+                button(root, app().library.selected().title).performClick(); assertNull(button(root,"Mix")); mode(root,"Read");
                 editor(root).setText("A paragraph to review and correct.\nThe second paragraph keeps its place.");
             });
             for (int orientation : new int[]{android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
@@ -391,7 +406,7 @@ public class DeviceSmokeTest {
                 preview.recycle();
                 scenario.onActivity(activity -> ((android.view.inputmethod.InputMethodManager)activity.getSystemService(
                         android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(decor[0].getWindowToken(), 0));
-                scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),"Write").performClick());
+                scenario.onActivity(activity -> mode(activity.getWindow().getDecorView(),"Write"));
                 await(() -> !decor[0].getRootWindowInsets().isVisible(android.view.WindowInsets.Type.ime()),10000);
                 Thread.sleep(600);
                 scenario.onActivity(activity -> {
@@ -399,7 +414,7 @@ public class DeviceSmokeTest {
                     assertEquals(View.GONE,editor(root).getVisibility());
                     assertTrue("Write ink clipped after keyboard closes",ink(root).getGlobalVisibleRect(visible));
                     assertTrue(visible.height()>100*activity.getResources().getDisplayMetrics().density);
-                    button(root,"Read").performClick();
+                    mode(root,"Read");
                 });
             }
         }
