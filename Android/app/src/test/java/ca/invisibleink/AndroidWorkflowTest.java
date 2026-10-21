@@ -160,7 +160,7 @@ public class AndroidWorkflowTest {
         ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup();
         View decor=controller.get().getWindow().getDecorView(); button(decor,"Untitled book").performClick();
         assertNull(button(decor,"‹ Library")); assertNull(button(decor,"Untitled book ▾"));
-        assertNotNull(button(decor,"‹")); assertNotNull(button(decor,"+"));
+        assertNotNull(button(decor,"‹ Notebooks")); assertNotNull(button(decor,"+ Add page"));
         InkView sameSurface=find(decor,InkView.class);
         assertTrue(button(decor,"First").isSelected()); button(decor,"Second").performClick();
         assertSame(sameSurface,find(decor,InkView.class));
@@ -310,7 +310,7 @@ public class AndroidWorkflowTest {
         second.text = "Keep this section"; book.sections.add(second);
         ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
         View decor = controller.get().getWindow().getDecorView(); button(decor, "Untitled book").performClick();
-        assertNull(button(decor, "Rename section")); assertNull(button(decor, "Reorder sections"));
+        assertNull(button(decor, "Rename page")); assertNull(button(decor, "Reorder sections"));
         ReflectionHelpers.callInstanceMethod(controller.get(),"manageSections");
         android.app.AlertDialog navigator = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
         button(navigator.getWindow().getDecorView(), "⋮").performClick();

@@ -348,3 +348,31 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   This first bar does not implement fonts/colors/alignment or incoming rich clipboard
   formatting. B/I/U require a nonempty selection; text inserted at styled positions
   inherits surrounding style. Current source and USB build supersede archived v0.3.
+
+### Direct USB follow-up — correct bottom pen controls and Pages sidebar
+
+- User clarified the reference was for Write/pen controls, not a text-formatting
+  bar. Removed that toolbar/UI; retained all existing text and optional formatting
+  data/rendering to avoid stripping writing. Bottom Write bar now has Save ink,
+  Undo/Redo, New paragraph, direct Idle/Fade sliders, Pen width and Ink colour.
+  Read has the labeled switch + Undo/Redo; pen-only controls are hidden there.
+- Added Thin/Medium/Thick and Auto/Blue/Teal/Red/Purple preferences for new strokes.
+  Width and colour are immutable per-stroke metadata and persist with pressure/
+  samples across saving, undo/redo, resizing and recovery. Existing strokes default
+  to regular Auto. Changing preferences leaves original stroke appearance intact.
+- During this work the user replaced tabs with Pages in a left sidebar. Names wrap,
+  the list scrolls vertically, and a left drag handle immediately reorders pages
+  with a horizontal single insertion marker. Text can scroll normally without
+  triggering a reorder. Add page is fixed at bottom; Notebooks returns to selection.
+  Sidebar narrows in portrait; ☰ hides/shows it and preserves that state on rotation.
+  Gear stays at the top right. Internal section IDs/storage remain unchanged.
+- Build, lint and 51 JVM/Robolectric tests pass. Added per-stroke appearance/new-
+  and old-JSON coverage. Full native suite OK (12 tests): bottom preset selection,
+  ink pressure/appearance, undo/recovery, text-format preservation, direct vertical
+  page drag/switching/saving, names/add/trash/restore, actual recognition/races, and
+  keyboard geometry with sidebar/editor separation and sufficient width in both
+  orientations. Inspected pages-pen-controls.png and pages-portrait.png.
+- Updated README/current handoff to current UI, superseding the rejected Read toolbar
+  and former tabs. No export/sync work; Windows unchanged. Installed successfully on
+  physical R52NB0BKGZK with app data retained and opened. Physical pen feel remains
+  for user feedback; test instrumentation ran only on emulator-5580.

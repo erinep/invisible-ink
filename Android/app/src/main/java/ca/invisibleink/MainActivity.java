@@ -42,7 +42,9 @@ public final class MainActivity extends Activity {
     private LinearLayout root;
     private Workspace writingArea;
     private LinearLayout sectionTabs;
-    private HorizontalScrollView tabScroll;
+    private ScrollView tabScroll;
+    private LinearLayout pagesSidebar;
+    private boolean pagesVisible=true;
     private View dropMarkerOwner;
     private String mode = "Write";
     private boolean libraryScreen = true, updating, keyboardShown;
@@ -52,8 +54,12 @@ public final class MainActivity extends Activity {
     private long capturedStart;
     private android.widget.Switch modeToggle;
     private TextView writeModeLabel, readModeLabel;
-    private HorizontalScrollView editingBar;
-    private final java.util.Map<Integer,Button> formatButtons=new java.util.HashMap<>();
+    private final List<View> writeControls=new ArrayList<>();
+    private Button idleControl,fadeControl,widthControl,colorControl;
+    private float penWidth=1;
+    private int penColor;
+    private static final int[] INK_COLORS={0,0xff446ab3,0xff269b86,0xffc65350,0xffa06eb6};
+    private static final String[] INK_NAMES={"Auto","Blue","Teal","Red","Purple"};
     private final Runnable autosave = () -> app.save();
     private final Runnable autoRecognize = this::tryAutoRecognition;
     private void tryAutoRecognition() {
@@ -71,7 +77,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state); app = (InkApplication)getApplication();
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
-        if (state != null) { mode = state.getString("mode", "Write"); libraryScreen = state.getBoolean("library", true); }
+        if (state != null) { mode = state.getString("mode", "Write"); libraryScreen = state.getBoolean("library", true); pagesVisible=state.getBoolean("pagesVisible",true); }
         if (!mode.equals("Write") && !mode.equals("Read")) mode = "Write";
         if (app.loadError != null) {
             TextView error = label(app.loadError, 20); error.setPadding(dp(24), dp(24), dp(24), dp(24));
@@ -107,7 +113,7 @@ public final class MainActivity extends Activity {
         if (ink != null) { ink.finishPartial(); ink.seal(); }
         handler.removeCallbacks(autoRecognize);
         clearDropMarker(null);
-        modeToggle = null; editingBar = null; formatButtons.clear(); sectionTabs = null; tabScroll = null;
+        modeToggle = null; writeControls.clear(); sectionTabs = null; tabScroll = null;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(colors.desk); root.setPadding(dp(12), dp(8), dp(12), dp(8));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -141,20 +147,29 @@ public final class MainActivity extends Activity {
     }
     private void showBook() {
         base(); libraryScreen = false; book = app.library.selected(); section = book.selected();
-        heading = label("", 20);
-        tabScroll = new HorizontalScrollView(this); tabScroll.setHorizontalScrollBarEnabled(false);
-        sectionTabs = row(); tabScroll.addView(sectionTabs);
-        LinearLayout tabBar = row();
-        Button back = tabControl("‹", () -> { saveNow(); showLibrary(); });
-        back.setContentDescription("Back to notebooks"); tabBar.addView(back, new LinearLayout.LayoutParams(dp(48),dp(44)));
-        tabBar.addView(tabScroll,new LinearLayout.LayoutParams(0,-2,1));
-        android.widget.ImageButton settings = new android.widget.ImageButton(this);
-        settings.setImageResource(R.drawable.ic_settings); settings.setImageTintList(android.content.res.ColorStateList.valueOf(colors.text));
-        settings.setBackgroundColor(Color.TRANSPARENT); settings.setPadding(dp(12),dp(10),dp(12),dp(10));
-        settings.setContentDescription("Settings and options"); settings.setTooltipText("Settings and options");
-        settings.setOnClickListener(v -> deskMenu()); tabBar.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(44)));
-        root.addView(tabBar,new LinearLayout.LayoutParams(-1,-2)); fillSectionTabs(true);
-        createEditingBar();
+        LinearLayout screen=root,desk=row();desk.setGravity(Gravity.TOP);
+        screen.addView(desk,new LinearLayout.LayoutParams(-1,-1));
+        pagesSidebar=new LinearLayout(this);pagesSidebar.setOrientation(LinearLayout.VERTICAL);pagesSidebar.setPadding(0,0,dp(10),0);pagesSidebar.setVisibility(pagesVisible?View.VISIBLE:View.GONE);
+        int sidebarWidth=getResources().getConfiguration().screenWidthDp<900?176:208;
+        desk.addView(pagesSidebar,new LinearLayout.LayoutParams(dp(sidebarWidth),-1));
+        Button back=tabControl("‹ Notebooks",() -> {saveNow();showLibrary();});back.setTextSize(15);back.setContentDescription("Back to notebooks");
+        pagesSidebar.addView(back,new LinearLayout.LayoutParams(-1,dp(44)));
+        TextView pagesTitle=label("Pages",18);pagesTitle.setPadding(dp(10),dp(8),0,dp(8));pagesSidebar.addView(pagesTitle);
+        tabScroll=new ScrollView(this);tabScroll.setFillViewport(false);sectionTabs=new LinearLayout(this);sectionTabs.setOrientation(LinearLayout.VERTICAL);
+        tabScroll.addView(sectionTabs);pagesSidebar.addView(tabScroll,new LinearLayout.LayoutParams(-1,0,1));
+        Button addPage=tabControl("+ Add page",this::addSection);addPage.setTextSize(15);addPage.setContentDescription("New page");
+        pagesSidebar.addView(addPage,new LinearLayout.LayoutParams(-1,dp(44)));
+        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);desk.addView(root,new LinearLayout.LayoutParams(0,-1,1));
+        heading=label("",20);LinearLayout header=row();
+        Button showPages=tabControl("☰",() -> {pagesVisible=!pagesVisible;pagesSidebar.setVisibility(pagesVisible?View.VISIBLE:View.GONE);});
+        showPages.setContentDescription("Show or hide pages");header.addView(showPages,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        View spacer=new View(this);header.addView(spacer,new LinearLayout.LayoutParams(0,1,1));
+        android.widget.ImageButton settings=new android.widget.ImageButton(this);
+        settings.setImageResource(R.drawable.ic_settings);settings.setImageTintList(android.content.res.ColorStateList.valueOf(colors.text));
+        settings.setBackgroundColor(Color.TRANSPARENT);settings.setPadding(dp(12),dp(10),dp(12),dp(10));
+        settings.setContentDescription("Settings and options");settings.setTooltipText("Settings and options");
+        settings.setOnClickListener(v -> deskMenu());header.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(44)));
+        root.addView(header,new LinearLayout.LayoutParams(-1,-2));fillSectionTabs(true);
         excerpt = label("", 16); excerpt.setPadding(dp(12), dp(8), dp(12), dp(8));
         excerpt.setMaxLines(4); excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);
         excerpt.setBackgroundColor(colors.paper); root.addView(excerpt);
@@ -186,7 +201,7 @@ public final class MainActivity extends Activity {
                 if (ink != null) ink.seal();
                 handler.removeCallbacks(autosave); handler.postDelayed(autosave, 400);
             }
-            @Override public void afterTextChanged(Editable s) { if(!updating) { renderStyles(); updateEditingControls(); } }
+            @Override public void afterTextChanged(Editable s) { if(!updating) { renderStyles();  } }
         });
         writingArea.addView(editor);
         ink = new InkView(this); writingArea.addView(ink);
@@ -216,6 +231,9 @@ public final class MainActivity extends Activity {
             public void eraser() { eraseLast(); }
             public boolean canFade() { return !app.unsaved() && app.saveError == null; }
         };
+        penWidth=getSharedPreferences("pen",0).getFloat("width",1);
+        penColor=getSharedPreferences("pen",0).getInt("color",0);
+        ink.appearance(penWidth,penColor);
         ink.bind(section, inkListener);
         ink.timing(book.idleMillis, book.fadeMillis, book.manual);
         if (app.recognitionPaused(section)) ink.reloadPending();
@@ -231,14 +249,25 @@ public final class MainActivity extends Activity {
         writeModeLabel.setOnClickListener(v -> modeToggle.setChecked(false));
         readModeLabel.setOnClickListener(v -> modeToggle.setChecked(true));
         modeControl.addView(writeModeLabel);modeControl.addView(modeToggle);modeControl.addView(readModeLabel);controls.addView(modeControl);
-        controls.addView(button("Save ink", () -> recognize(true)));
+        Button saveInk=button("Save ink", () -> recognize(true)); controls.addView(saveInk);writeControls.add(saveInk);
         controls.addView(button("Undo", () -> undo(false)));
         controls.addView(button("Redo", () -> undo(true)));
-        scrollRow(root, controls);
-        status = label("", 13); status.setPadding(dp(6), dp(4), dp(6), 0);
-        LinearLayout footer = row(); footer.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        Button paragraph = button("+ Paragraph", this::newParagraph);
-        paragraph.setContentDescription("Start a new paragraph"); footer.addView(paragraph); root.addView(footer);
+        Button paragraph=button("+ Paragraph",this::newParagraph);paragraph.setContentDescription("Start a new paragraph");
+        controls.addView(paragraph);writeControls.add(paragraph);
+        idleControl=button("",() -> timingControl(true));fadeControl=button("",() -> timingControl(false));
+        widthControl=button("",this::choosePenWidth);colorControl=button("",this::chooseInkColor);
+        for(Button item:new Button[]{idleControl,fadeControl,widthControl,colorControl}) { controls.addView(item);writeControls.add(item); }
+        controls.setPadding(dp(6),0,dp(6),0);
+        android.graphics.drawable.GradientDrawable bar=new android.graphics.drawable.GradientDrawable();
+        bar.setColor(colors.button);bar.setCornerRadius(dp(18));controls.setBackground(bar);
+        for(int i=0;i<controls.getChildCount();i++)if(controls.getChildAt(i) instanceof Button) {
+            Button item=(Button)controls.getChildAt(i);item.setTextSize(15);item.setTypeface(Typeface.DEFAULT);
+            item.setMinWidth(dp(52));item.setMinimumWidth(dp(52));item.setPadding(dp(10),dp(4),dp(10),dp(4));
+            item.setStateListAnimator(null);item.setElevation(0);
+        }
+        scrollRow(root,controls);
+        status=label("",12);status.setPadding(dp(8),dp(4),dp(8),0);root.addView(status);
+        updateWriteControls();
         applyMode(); refresh();
     }
     private void applyMode() {
@@ -248,7 +277,7 @@ public final class MainActivity extends Activity {
             writeModeLabel.setTypeface(Typeface.DEFAULT,mode.equals("Write")?Typeface.BOLD:Typeface.NORMAL);
             readModeLabel.setTypeface(Typeface.DEFAULT,mode.equals("Read")?Typeface.BOLD:Typeface.NORMAL);
         }
-        if(editingBar!=null)editingBar.setVisibility(mode.equals("Read")?View.VISIBLE:View.GONE);
+        for(View control:writeControls)control.setVisibility(mode.equals("Write")?View.VISIBLE:View.GONE);
         ink.finishPartial(); ink.seal();
         editor.setVisibility(mode.equals("Write") ? View.GONE : View.VISIBLE);
         updateChrome();
@@ -260,52 +289,39 @@ public final class MainActivity extends Activity {
             ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
                     .hideSoftInputFromWindow(editor.getWindowToken(), 0);
         }
-        renderStyles(); updateEditingControls();
+        renderStyles();
         writingArea.requestLayout();
     }
-    private void createEditingBar() {
-        editingBar=new HorizontalScrollView(this);editingBar.setHorizontalScrollBarEnabled(false);
-        LinearLayout tools=row();tools.setPadding(dp(6),0,dp(6),0);
-        android.graphics.drawable.GradientDrawable background=new android.graphics.drawable.GradientDrawable();
-        background.setColor(colors.button);background.setCornerRadius(dp(18));editingBar.setBackground(background);
-        String[] names={"B","I","U"};int[] bits={TextFormatting.BOLD,TextFormatting.ITALIC,TextFormatting.UNDERLINE};
-        for(int i=0;i<bits.length;i++) {
-            final int bit=bits[i];Button control=editTool(names[i],() -> formatSelection(bit));
-            control.setContentDescription(i==0?"Bold":i==1?"Italic":"Underline");
-            if(i==0)control.setTypeface(Typeface.DEFAULT,Typeface.BOLD);
-            if(i==1)control.setTypeface(Typeface.DEFAULT,Typeface.ITALIC);
-            if(i==2)control.setPaintFlags(control.getPaintFlags()|android.graphics.Paint.UNDERLINE_TEXT_FLAG);
-            formatButtons.put(bit,control);tools.addView(control);
-        }
-        tools.addView(editTool("Select all",() -> editor.onTextContextMenuItem(android.R.id.selectAll)));
-        tools.addView(editTool("Cut",() -> editor.onTextContextMenuItem(android.R.id.cut)));
-        tools.addView(editTool("Copy",() -> editor.onTextContextMenuItem(android.R.id.copy)));
-        tools.addView(editTool("Paste",() -> editor.onTextContextMenuItem(android.R.id.pasteAsPlainText)));
-        tools.addView(editTool("• List",() -> editParagraphs("bullet")));
-        tools.addView(editTool("1. List",() -> editParagraphs("number")));
-        tools.addView(editTool("Indent",() -> editParagraphs("indent")));
-        tools.addView(editTool("Outdent",() -> editParagraphs("outdent")));
-        editingBar.addView(tools);root.addView(editingBar,new LinearLayout.LayoutParams(-1,-2));
+    private void updateWriteControls() {
+        if(idleControl==null || book==null)return;
+        idleControl.setText(String.format(Locale.CANADA,"Idle %.1fs",book.idleMillis/1000.0));
+        fadeControl.setText(String.format(Locale.CANADA,"Fade %.1fs",book.fadeMillis/1000.0));
+        widthControl.setText("Pen "+(penWidth<.8f?"Thin":penWidth>1.3f?"Thick":"Medium"));
+        String name="Auto";for(int i=0;i<INK_COLORS.length;i++)if(INK_COLORS[i]==penColor)name=INK_NAMES[i];
+        colorControl.setText("Ink "+name);
     }
-    private Button editTool(String title,Runnable action) {
-        Button control=button(title,action);control.setTextSize(15);control.setTypeface(Typeface.DEFAULT);
-        control.setMinWidth(dp(44));control.setMinimumWidth(dp(44));control.setMinHeight(dp(44));control.setMinimumHeight(dp(44));
-        control.setPadding(dp(12),dp(4),dp(12),dp(4));control.setStateListAnimator(null);control.setElevation(0);
-        control.setTooltipText(title);return control;
+    private void timingControl(boolean idle) {
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(8),dp(20),dp(8));
+        slider(form,idle?"Idle delay":"Fade duration",idle?book.idleMillis:book.fadeMillis,value -> {
+            ink.finishPartial();ink.seal();if(idle)book.idleMillis=value;else book.fadeMillis=value;
+            ink.timing(book.idleMillis,book.fadeMillis,book.manual);updateWriteControls();app.save();
+        });
+        new AlertDialog.Builder(this).setTitle(idle?"Idle delay":"Fade duration").setView(form).setPositiveButton("Done",null).show();
     }
-    private void formatSelection(int bit) {
-        int start=Math.max(0,Math.min(editor.getSelectionStart(),editor.getSelectionEnd()));
-        int end=Math.max(start,Math.max(editor.getSelectionStart(),editor.getSelectionEnd()));
-        if(start==end)return;
-        Notebook.Section before=section.copy();TextFormatting.toggle(section,start,end,bit);
-        app.record(before,section,"Formatting",false);renderStyles();updateEditingControls();app.save();
+    private void choosePenWidth() {
+        String[] names={"Thin","Medium","Thick"};float[] widths={.55f,1,1.65f};
+        int selected=penWidth<.8f?0:penWidth>1.3f?2:1;
+        new AlertDialog.Builder(this).setTitle("Pen width").setSingleChoiceItems(names,selected,(dialog,which) -> {
+            ink.appearance(widths[which],penColor);penWidth=widths[which];
+            getSharedPreferences("pen",0).edit().putFloat("width",penWidth).apply();updateWriteControls();dialog.dismiss();
+        }).setNegativeButton("Cancel",null).show();
     }
-    private void editParagraphs(String action) {
-        int start=Math.max(0,Math.min(editor.getSelectionStart(),editor.getSelectionEnd()));
-        int end=Math.max(start,Math.max(editor.getSelectionStart(),editor.getSelectionEnd()));
-        Notebook.Section before=section.copy();int[] range=ParagraphEditing.apply(section,start,end,action,System.currentTimeMillis());
-        app.record(before,section,"Paragraph layout",false);refresh();
-        editor.setSelection(range[0],range[1]);app.save();
+    private void chooseInkColor() {
+        int selected=0;for(int i=0;i<INK_COLORS.length;i++)if(INK_COLORS[i]==penColor)selected=i;
+        new AlertDialog.Builder(this).setTitle("Ink colour").setSingleChoiceItems(INK_NAMES,selected,(dialog,which) -> {
+            ink.appearance(penWidth,INK_COLORS[which]);penColor=INK_COLORS[which];
+            getSharedPreferences("pen",0).edit().putInt("color",penColor).apply();updateWriteControls();dialog.dismiss();
+        }).setNegativeButton("Cancel",null).show();
     }
     private static final class InkStyleSpan extends android.text.style.StyleSpan { InkStyleSpan(int style){super(style);} }
     private static final class InkUnderlineSpan extends android.text.style.UnderlineSpan { }
@@ -321,15 +337,6 @@ public final class MainActivity extends Activity {
             if((run.bits&4)!=0)text.setSpan(new InkUnderlineSpan(),run.start,run.start+run.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
     }
-    private void updateEditingControls() {
-        if(editor==null || section==null)return;
-        int start=Math.max(0,Math.min(editor.getSelectionStart(),editor.getSelectionEnd()));
-        int end=Math.max(start,Math.max(editor.getSelectionStart(),editor.getSelectionEnd()));
-        for(java.util.Map.Entry<Integer,Button> item:formatButtons.entrySet()) {
-            item.getValue().setEnabled(end>start);item.getValue().setAlpha(end>start?1:.4f);
-            item.getValue().setSelected(TextFormatting.all(section.styles,start,end,item.getKey()));
-        }
-    }
     private void updateChrome() {
         if (heading != null) heading.setVisibility(keyboardShown ? View.GONE : View.VISIBLE);
         if (dates != null) dates.setVisibility(mode.equals("Write") || keyboardShown ? View.GONE : View.VISIBLE);
@@ -341,14 +348,14 @@ public final class MainActivity extends Activity {
                 R.plurals.pending_status, section.pending.size(), section.pending.size()) : "";
         status.setText(getString(R.string.desk_status, saving, app.recognitionStatus, pending));
         if (libraryScreen || editor == null) return;
-        heading.setText(section.title.isEmpty() ? "Untitled section" : section.title);
+        heading.setText(section.title.isEmpty() ? "Untitled page" : section.title);
         if (sectionTabs != null) for (int i = 0; i < sectionTabs.getChildCount(); i++) {
             View child = sectionTabs.getChildAt(i);
             if (child.getTag() instanceof Notebook.Section) {
                 Notebook.Section item = (Notebook.Section)child.getTag();
-                String title = item.title.isEmpty() ? "Untitled section" : item.title;
+                String title = item.title.isEmpty() ? "Untitled page" : item.title;
                 child.setSelected(item == section);
-                ((Button)child).setText(title); child.setContentDescription("Section: " + title);
+                ((Button)child).setText(title); child.setContentDescription("Page: " + title);
             }
         }
         if (!editor.getText().toString().equals(section.text)) {
@@ -361,7 +368,8 @@ public final class MainActivity extends Activity {
             DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
             dateText = format.format(new Date(first.started)) + " – " + format.format(new Date(last.ended));
         }
-        dates.setText(dateText); ink.syncPending(); renderStyles(); updateEditingControls(); updateExcerpt();
+        updateWriteControls();
+        dates.setText(dateText); ink.syncPending(); renderStyles();  updateExcerpt();
     }
     private void updateExcerpt() {
         if (excerpt != null && section != null) excerpt.setText(getString(R.string.write_excerpt,
@@ -437,7 +445,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void renameSection(Notebook.Section target, Runnable after) {
-        prompt("Rename section", target.title, value -> {
+        prompt("Rename page", target.title, value -> {
             target.title = value; app.save(); refresh(); if (after != null) after.run();
         }, true);
     }
@@ -446,8 +454,8 @@ public final class MainActivity extends Activity {
         form.setPadding(dp(24), dp(8), dp(24), dp(8));
         EditText title = new EditText(this); title.setSingleLine(true); title.setHint("Book name");
         title.setContentDescription("Book name"); form.addView(title);
-        EditText first = new EditText(this); first.setSingleLine(true); first.setHint("First section name (optional)");
-        first.setContentDescription("First section name (optional)"); form.addView(first);
+        EditText first = new EditText(this); first.setSingleLine(true); first.setHint("First page name (optional)");
+        first.setContentDescription("First page name (optional)"); form.addView(first);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("New book").setView(form)
                 .setNegativeButton("Cancel", null).setPositiveButton("Create book", null).create();
         dialog.setOnShowListener(unused -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
@@ -455,7 +463,7 @@ public final class MainActivity extends Activity {
             if (name.isEmpty()) { title.setError("Give your book a name"); title.requestFocus(); return; }
             Notebook.Book added = new Notebook.Book(); added.title = name;
             Notebook.Section opening = added.selected(); opening.title = first.getText().toString().trim();
-            if (opening.title.isEmpty()) opening.title = "First section";
+            if (opening.title.isEmpty()) opening.title = "First page";
             app.library.books.add(added); app.library.selectedBook = added.id;
             dialog.dismiss(); mode = "Write"; app.save(); showBook();
         }));
@@ -472,7 +480,7 @@ public final class MainActivity extends Activity {
     }
     private void deskMenu() {
         new AlertDialog.Builder(this).setTitle(book.title)
-                .setItems(new String[]{"Library","New section","Manage sections","Writing settings","Rename book"}, (d,i) -> {
+                .setItems(new String[]{"Library","New page","Manage pages","Writing settings","Rename book"}, (d,i) -> {
                     if (i==0) { saveNow(); showLibrary(); }
                     else if(i==1) addSection();
                     else if(i==2) manageSections();
@@ -481,7 +489,7 @@ public final class MainActivity extends Activity {
                 }).show();
     }
     private void addSection() {
-        saveNow(); prompt("New section", "", name -> {
+        saveNow(); prompt("New page", "", name -> {
             Notebook.Section added = new Notebook.Section(); added.title = name; book.sections.add(added);
             book.selectedSection = added.id; app.save(); showBook();
         });
@@ -490,29 +498,33 @@ public final class MainActivity extends Activity {
         if (sectionTabs == null) return;
         clearDropMarker(null); sectionTabs.removeAllViews();
         for (Notebook.Section item : book.sections) if (!item.trashed) {
-            String title = item.title.isEmpty() ? "Untitled section" : item.title;
+            String title = item.title.isEmpty() ? "Untitled page" : item.title;
             Button tab = button(title, () -> {
                 switchSection(item);
             });
             tab.setTextSize(15); tab.setTypeface(Typeface.DEFAULT, Typeface.NORMAL);
             tab.setMinWidth(0); tab.setMinimumWidth(0); tab.setMinHeight(dp(44)); tab.setMinimumHeight(dp(44));
-            tab.setPadding(dp(18),dp(6),dp(18),dp(6)); tab.setStateListAnimator(null); tab.setElevation(0);
+            tab.setPadding(dp(10),dp(6),dp(12),dp(6));
+            android.graphics.drawable.Drawable grip=getDrawable(R.drawable.ic_page_grip);grip.setTint(colors.text);
+            tab.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+            tab.setCompoundDrawablesWithIntrinsicBounds(grip,null,null,null);tab.setCompoundDrawablePadding(dp(8)); tab.setStateListAnimator(null); tab.setElevation(0);
             android.graphics.drawable.GradientDrawable active = new android.graphics.drawable.GradientDrawable();
-            active.setColor(colors.paper); active.setCornerRadii(new float[]{dp(10),dp(10),dp(10),dp(10),0,0,0,0});
+            active.setColor(colors.paper); active.setCornerRadius(dp(8));
             active.setStroke(dp(1),colors.line);
             android.graphics.drawable.StateListDrawable background = new android.graphics.drawable.StateListDrawable();
             background.addState(new int[]{android.R.attr.state_selected}, active);
             background.addState(new int[]{},new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
             tab.setBackgroundTintList(null); tab.setBackground(background);
             tab.setTextColor(colors.text);
-            final float[] down = new float[2]; final boolean[] dragging = {false};
+            final float[] down = new float[2]; final boolean[] dragging = {false},fromGrip={false};
             tab.setOnTouchListener((v,event) -> {
                 switch(event.getActionMasked()) {
                     case android.view.MotionEvent.ACTION_DOWN:
                         down[0]=event.getX(); down[1]=event.getY(); dragging[0]=false;
-                        v.getParent().requestDisallowInterceptTouchEvent(true); return false;
+                        fromGrip[0]=event.getX()<dp(36);
+                        v.getParent().requestDisallowInterceptTouchEvent(fromGrip[0]); return false;
                     case android.view.MotionEvent.ACTION_MOVE:
-                        if (!dragging[0] && Math.abs(event.getX()-down[0]) > android.view.ViewConfiguration.get(this).getScaledTouchSlop()) {
+                        if (fromGrip[0] && !dragging[0] && Math.abs(event.getY()-down[1]) > android.view.ViewConfiguration.get(this).getScaledTouchSlop()) {
                             saveNow(); clearDropMarker(null); dragging[0]=v.startDragAndDrop(android.content.ClipData.newPlainText("Section",item.id),
                                     tabShadow(v),item.id,0);
                             v.setPressed(false); return dragging[0];
@@ -524,8 +536,8 @@ public final class MainActivity extends Activity {
                     default: return false;
                 }
             });
-            tab.setTag(item); tab.setSelected(item == section); tab.setMaxWidth(dp(220)); tab.setMaxLines(1);
-            tab.setEllipsize(android.text.TextUtils.TruncateAt.END); tab.setContentDescription("Section: " + title);
+            tab.setTag(item); tab.setSelected(item == section); tab.setMaxWidth(Integer.MAX_VALUE); tab.setMaxLines(2);
+            tab.setEllipsize(android.text.TextUtils.TruncateAt.END); tab.setContentDescription("Page: " + title);
             tab.setOnLongClickListener(v -> {
                 saveNow(); clearDropMarker(null);
                 return v.startDragAndDrop(android.content.ClipData.newPlainText("Section", item.id),
@@ -556,18 +568,18 @@ public final class MainActivity extends Activity {
                     case android.view.DragEvent.ACTION_DRAG_STARTED: clearDropMarker(null); return true;
                     case android.view.DragEvent.ACTION_DRAG_ENTERED:
                     case android.view.DragEvent.ACTION_DRAG_LOCATION:
-                        marker.after = event.getX() >= tab.getWidth()/2f;
+                        marker.after = event.getY() >= tab.getHeight()/2f;
                         if (dropMarkerOwner != tab) { clearDropMarker(null); dropMarkerOwner = tab; }
                         tab.setForeground(marker); marker.invalidateSelf();
-                        float x = tab.getLeft() - tabScroll.getScrollX() + event.getX();
-                        if (x < dp(48)) tabScroll.smoothScrollBy(-dp(24), 0);
-                        else if (x > tabScroll.getWidth() - dp(48)) tabScroll.smoothScrollBy(dp(24), 0);
+                        float y=tab.getTop()-tabScroll.getScrollY()+event.getY();
+                        if(y<dp(48))tabScroll.smoothScrollBy(0,-dp(24));
+                        else if(y>tabScroll.getHeight()-dp(48))tabScroll.smoothScrollBy(0,dp(24));
                         return true;
                     case android.view.DragEvent.ACTION_DRAG_EXITED: clearDropMarker(tab); return true;
                     case android.view.DragEvent.ACTION_DRAG_ENDED: clearDropMarker(null); return true;
                     case android.view.DragEvent.ACTION_DROP:
                         clearDropMarker(null);
-                        if (book.dropSection((String)source, item.id, event.getX() >= tab.getWidth()/2f)) {
+                        if (book.dropSection((String)source, item.id, event.getY() >= tab.getHeight()/2f)) {
                             app.save(); sectionTabs.post(() -> { if (!isDestroyed() && sectionTabs != null) fillSectionTabs(false); });
                             tab.announceForAccessibility("Section moved");
                         }
@@ -575,13 +587,11 @@ public final class MainActivity extends Activity {
                     default: return false;
                 }
             });
-            sectionTabs.addView(tab);
+            sectionTabs.addView(tab,new LinearLayout.LayoutParams(-1,-2));
             if (revealSelected && item == section) tab.post(() -> {
-                if (tabScroll != null && tab.getParent() == sectionTabs) tabScroll.smoothScrollTo(Math.max(0, tab.getLeft()-dp(24)),0);
+                if (tabScroll != null && tab.getParent() == sectionTabs) tabScroll.smoothScrollTo(0,Math.max(0,tab.getTop()-dp(24)));
             });
         }
-        Button add = tabControl("+",this::addSection); add.setContentDescription("New section");
-        sectionTabs.addView(add,new LinearLayout.LayoutParams(dp(48),dp(44)));
     }
     private Button tabControl(String text, Runnable action) {
         Button control=button(text,action); control.setTextSize(22); control.setTypeface(Typeface.DEFAULT);
@@ -611,8 +621,8 @@ public final class MainActivity extends Activity {
         TabDropMarker() { paint.setColor(colors.selected); }
         @Override public void draw(android.graphics.Canvas canvas) {
             android.graphics.Rect bounds = getBounds();
-            float width = dp(3), x = after ? bounds.right-width : bounds.left;
-            canvas.drawRoundRect(x,bounds.top+dp(4),x+width,bounds.bottom-dp(4),dp(1.5f),dp(1.5f),paint);
+            float height=dp(3),y=after?bounds.bottom-height:bounds.top;
+            canvas.drawRoundRect(bounds.left+dp(4),y,bounds.right-dp(4),y+height,dp(1.5f),dp(1.5f),paint);
         }
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
         @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
@@ -624,7 +634,7 @@ public final class MainActivity extends Activity {
         LinearLayout list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); scroll.addView(list);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Sections · " + book.title).setView(scroll)
                 .setPositiveButton("Done", null)
-                .setNeutralButton("+ Section", (d, which) -> addSection())
+                .setNeutralButton("+ Page", (d, which) -> addSection())
                 .setNegativeButton("Restore", (d, which) -> restoreSection()).create();
         fillSections(list, dialog); dialog.show();
     }
@@ -635,14 +645,14 @@ public final class MainActivity extends Activity {
         for (Notebook.Section item : book.sections) if (!item.trashed) active.add(item);
         for (int i = 0; i < active.size(); i++) {
             Notebook.Section item = active.get(i); LinearLayout line = row();
-            Button open = button((i + 1) + ". " + (item.title.isEmpty() ? "Untitled section" : item.title), () -> {
+            Button open = button((i + 1) + ". " + (item.title.isEmpty() ? "Untitled page" : item.title), () -> {
                 book.selectedSection = item.id; app.save(); dialog.dismiss(); showBook();
             });
             open.setSelected(item.id.equals(book.selectedSection));
             open.setMaxLines(2); open.setEllipsize(android.text.TextUtils.TruncateAt.END);
             Button grip = button("≡", () -> android.widget.Toast.makeText(this,
                     "Hold the handle, then drag to a new position", android.widget.Toast.LENGTH_SHORT).show());
-            grip.setContentDescription("Hold and drag to reorder " + (item.title.isEmpty() ? "Untitled section" : item.title));
+            grip.setContentDescription("Hold and drag to reorder " + (item.title.isEmpty() ? "Untitled page" : item.title));
             View.OnLongClickListener beginDrag = v -> v.startDragAndDrop(
                     android.content.ClipData.newPlainText("Section", item.id), new View.DragShadowBuilder(line), item.id, 0);
             grip.setOnLongClickListener(beginDrag); open.setOnLongClickListener(beginDrag);
@@ -699,7 +709,7 @@ public final class MainActivity extends Activity {
             Button more = button("⋮", () -> {
                 List<String> actions = new ArrayList<>(); actions.add("Rename");
                 if (active.size() > 1) actions.add("Move to trash");
-                new AlertDialog.Builder(this).setTitle(item.title.isEmpty() ? "Untitled section" : item.title)
+                new AlertDialog.Builder(this).setTitle(item.title.isEmpty() ? "Untitled page" : item.title)
                         .setItems(actions.toArray(new String[0]), (d, which) -> {
                             String action = actions.get(which);
                             if (action.equals("Rename")) renameSection(item, () -> fillSections(list, dialog));
@@ -714,7 +724,7 @@ public final class MainActivity extends Activity {
                             }
                         }).show();
             });
-            more.setContentDescription("Options for " + (item.title.isEmpty() ? "Untitled section" : item.title));
+            more.setContentDescription("Options for " + (item.title.isEmpty() ? "Untitled page" : item.title));
             line.addView(more); list.addView(line);
         }
         list.addView(label("Tap to open. Hold ≡ and drag above or below a section to reorder. Use ⋮ to rename or trash.", 14));
@@ -750,9 +760,9 @@ public final class MainActivity extends Activity {
     private void restoreSection() {
         List<Notebook.Section> trashed = new ArrayList<>(); List<String> names = new ArrayList<>();
         for (Notebook.Section s : book.sections) if (s.trashed) {
-            trashed.add(s); names.add(s.title.isEmpty() ? "Untitled section" : s.title);
+            trashed.add(s); names.add(s.title.isEmpty() ? "Untitled page" : s.title);
         }
-        new AlertDialog.Builder(this).setTitle("Restore section")
+        new AlertDialog.Builder(this).setTitle("Restore page")
                 .setItems(names.toArray(new String[0]), (d, i) -> {
                     trashed.get(i).trashed = false; app.save(); showBook();
                 }).setNegativeButton("Close", null).show();
@@ -797,7 +807,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onPause() { if (app.library != null) saveNow(); super.onPause(); }
     @Override protected void onSaveInstanceState(Bundle out) {
-        out.putString("mode", mode); out.putBoolean("library", libraryScreen); super.onSaveInstanceState(out);
+        out.putBoolean("pagesVisible",pagesVisible);out.putString("mode", mode); out.putBoolean("library", libraryScreen); super.onSaveInstanceState(out);
     }
     @Override protected void onDestroy() {
         handler.removeCallbacksAndMessages(null); app.listener = null; super.onDestroy();
@@ -833,7 +843,7 @@ public final class MainActivity extends Activity {
             super.onSelectionChanged(start, end);
             if (!updating && section != null) {
                 section.caret = Math.max(0, start);
-                updateExcerpt(); updateEditingControls();
+                updateExcerpt();
                 if (ink != null && !ink.isWriting()) ink.seal();
             }
         }

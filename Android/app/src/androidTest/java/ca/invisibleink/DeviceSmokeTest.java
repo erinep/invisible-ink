@@ -130,14 +130,14 @@ public class DeviceSmokeTest {
             click("+ New book"); click("Cancel"); main(() -> assertEquals(before[0],app().library.books.size()));
             click("+ New book"); click("Create book");
             main(() -> assertEquals(before[0],app().library.books.size()));
-            enter("Book name",name); enter("First section name (optional)","Opening thoughts"); click("Create book");
+            enter("Book name",name); enter("First page name (optional)","Opening thoughts"); click("Create book");
             await(() -> app().library.selected().title.equals(name),5000);
             scenario.onActivity(activity -> {
-                View root=activity.getWindow().getDecorView(); assertNull(button(root,"Rename section"));
+                View root=activity.getWindow().getDecorView(); assertNull(button(root,"Rename page"));
                 assertNull(button(root,"Reorder sections")); assertNull(button(root,"Backup and import"));
                 assertEquals("Opening thoughts",app().library.selected().selected().title);
             });
-            click("Settings and options"); click("Manage sections"); assertNotNull(node("1. Opening thoughts"));
+            click("Settings and options"); click("Manage pages"); assertNotNull(node("1. Opening thoughts"));
             Bitmap preview=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
             try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"sections-navigator.png"))) {
                 assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,stream));
@@ -157,7 +157,7 @@ public class DeviceSmokeTest {
         });
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),name).performClick());
-            click("New section"); click("Save");
+            click("New page"); click("Save");
             main(() -> assertEquals(1,book[0].sections.size()));
             enter("Name","Second passage"); click("Save");
             main(() -> { assertEquals(2,book[0].sections.size()); assertEquals("Second passage",book[0].selected().title); });
@@ -165,19 +165,19 @@ public class DeviceSmokeTest {
                 View root=activity.getWindow().getDecorView(); mode(root,"Read");
                 editor(root).setText("Keep this second passage too.");
             });
-            click("Settings and options"); click("Manage sections"); click("Options for Second passage"); click("Move to trash"); click("Move to trash");
+            click("Settings and options"); click("Manage pages"); click("Options for Second passage"); click("Move to trash"); click("Move to trash");
             main(() -> { assertTrue(book[0].sections.get(1).trashed); assertEquals("Opening",book[0].selected().title); });
-            click("Settings and options"); click("Manage sections"); click("Restore"); click("Second passage");
+            click("Settings and options"); click("Manage pages"); click("Restore"); click("Second passage");
             main(() -> { assertFalse(book[0].sections.get(1).trashed);
                 assertEquals("Keep this second passage too.",book[0].sections.get(1).text);
                 assertEquals("Preserve the opening words.",book[0].sections.get(0).text); });
             click("Settings and options"); click("Writing settings"); assertNotNull(node("Retry saving")); click("Done");
             click("Back to notebooks"); assertNotNull(node("+ New book")); click(name);
-            assertNotNull(node("Section: Opening"));
+            assertNotNull(node("Page: Opening"));
         }
         await(() -> !app().unsaved(),10000); assertNull(app().saveError);
     }
-    @Test public void nativeSectionTabDragReordersAndPersistsWithoutChangingWriting() throws Exception {
+    @Test public void nativePageDragReordersAndPersistsWithoutChangingWriting() throws Exception {
         String name="Drag check " + Notebook.id(); Notebook.Book[] book={null}; Notebook.Section[] first={null};
         main(() -> {
             book[0]=new Notebook.Book(); book[0].title=name; first[0]=book[0].selected();
@@ -190,16 +190,17 @@ public class DeviceSmokeTest {
             scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),name).performClick());
             InstrumentationRegistry.getInstrumentation().waitForIdleSync(); SystemClock.sleep(600);
             android.graphics.Rect from=new android.graphics.Rect(), to=new android.graphics.Rect();
-            node("Section: First").getBoundsInScreen(from);
-            node("Section: Third").getBoundsInScreen(to);
+            node("Page: First").getBoundsInScreen(from);
+            node("Page: Third").getBoundsInScreen(to);
             android.app.UiAutomation automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+            float gripX=from.left+20*app().getResources().getDisplayMetrics().density;
             long down=SystemClock.uptimeMillis();
-            MotionEvent event=MotionEvent.obtain(down,down,MotionEvent.ACTION_DOWN,from.centerX(),from.centerY(),0);
+            MotionEvent event=MotionEvent.obtain(down,down,MotionEvent.ACTION_DOWN,gripX,from.centerY(),0);
             event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle();
             SystemClock.sleep(30);
             for(int step=1;step<=16;step++) {
-                float x=from.centerX()+(to.right-6-from.centerX())*step/16f;
-                event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_MOVE,x,from.centerY(),0);
+                float y=from.centerY()+(to.bottom-6-from.centerY())*step/16f;
+                event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_MOVE,gripX,y,0);
                 event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle(); SystemClock.sleep(30);
             }
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -216,69 +217,69 @@ public class DeviceSmokeTest {
                 assertTrue(hover.compress(Bitmap.CompressFormat.PNG,100,stream));
             }
             hover.recycle();
-            event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,to.right-6,from.centerY(),0);
+            event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,gripX,to.bottom-6,0);
             event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle();
             await(() -> book[0].sections.get(2)==first[0],5000);
             InstrumentationRegistry.getInstrumentation().waitForIdleSync(); SystemClock.sleep(300);
             scenario.onActivity(activity -> {
                 View root=activity.getWindow().getDecorView();
-                assertTrue("Tabs did not visually reorder",button(root,"First").getLeft()>button(root,"Third").getLeft());
+                assertTrue("Pages did not visually reorder",button(root,"First").getTop()>button(root,"Third").getTop());
                 assertNull("Marker stayed after drop",button(root,"Third").getForeground());
             });
-            assertNotNull(node("Section: First"));
+            assertNotNull(node("Page: First"));
             main(() -> { assertEquals(first[0].id,book[0].selectedSection); assertEquals("Keep my writing",first[0].text); assertEquals(1,first[0].pending.size()); });
             Bitmap preview=automation.takeScreenshot();
-            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"section-tabs.png"))) {
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"pages-sidebar.png"))) {
                 assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,stream));
             }
-            preview.recycle(); click("Section: Second");
+            preview.recycle(); click("Page: Second");
             main(() -> assertEquals("Second",book[0].selected().title));
-            click("Section: First");
+            click("Page: First");
             main(() -> { assertEquals(first[0].id,book[0].selectedSection); assertEquals(1,first[0].pending.size()); });
         }
         await(() -> !app().unsaved(),10000);
         assertEquals(first[0].id,new NotebookStore(app().getFilesDir()).read().selected().sections.get(2).id);
     }
-    @Test public void readToolbarFormattingListsClipboardAndLabeledSwitchSurviveSaving() throws Exception {
-        String name="Editing check " + Notebook.id();Notebook.Section[] section={null};
+    @Test public void bottomWriteControlsSavePenAppearanceAndKeepReadClean() throws Exception {
+        String name="Pen controls " + Notebook.id();Notebook.Section[] section={null};
         main(() -> {
+            app().getSharedPreferences("pen",0).edit().clear().commit();
             Notebook.Book book=new Notebook.Book();book.title=name;book.manual=true;section[0]=book.selected();
-            section[0].text="Alpha beta\nSecond line";
-            Notebook.Group group=new Notebook.Group();group.anchor=6;group.strokes.add(stroke(1,2,3,4));section[0].pending.add(group);
+            section[0].text="Keep existing text";TextFormatting.toggle(section[0],0,4,1);
             app().library.books.add(book);app().library.selectedBook=book.id;app().save();
         });
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),name).performClick());
+            click("Pen Medium");click("Thick");click("Ink Auto");click("Blue");
+            click("Idle 3.0s");assertNotNull(node("Idle delay"));click("Done");
+            click("Fade 0.3s");assertNotNull(node("Fade duration"));click("Done");
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
-                View root=activity.getWindow().getDecorView();button(root,name).performClick();
-                assertNotNull(textContaining(root,"Write"));assertNotNull(textContaining(root,"Read"));
-                assertFalse(toggle(root).isChecked());mode(root,"Read");
-                EditText text=editor(root);text.setSelection(0,5);button(root,"B").performClick();
-                assertTrue(TextFormatting.all(section[0].styles,0,5,1));
-                assertTrue(text.getText().getSpans(0,5,android.text.style.StyleSpan.class).length>0);
-                button(root,"Undo").performClick();assertTrue(section[0].styles.isEmpty());button(root,"Redo").performClick();
-                text.setSelection(0,section[0].text.length());button(root,"• List").performClick();
-                assertEquals("• Alpha beta\n• Second line",section[0].text);button(root,"Undo").performClick();
-                assertEquals("Alpha beta\nSecond line",section[0].text);assertEquals(6,section[0].pending.get(0).anchor);
-                text.setSelection(0,5);button(root,"Copy").performClick();text.setSelection(section[0].text.length());
-                button(root,"Paste").performClick();assertTrue(section[0].text.endsWith("lineAlpha"));button(root,"Undo").performClick();
-                assertEquals("Alpha beta\nSecond line",section[0].text);
+                View root=activity.getWindow().getDecorView();assertNull(button(root,"B"));
+                InkView paper=ink(root);pen(paper,MotionEvent.ACTION_DOWN,30,.3f);pen(paper,MotionEvent.ACTION_UP,60,.8f);
+                assertEquals(1,section[0].pending.size());Notebook.Stroke drawn=section[0].pending.get(0).strokes.get(0);
+                assertEquals(1.65f,drawn.width,.001f);assertEquals(0xff446ab3,drawn.color);
+                button(root,"Undo").performClick();assertTrue(section[0].pending.isEmpty());button(root,"Redo").performClick();
+                button(root,"+ Paragraph").performClick();button(root,"Undo").performClick();
+                mode(root,"Read");assertEquals(View.GONE,button(root,"Pen Thick").getVisibility());
+                assertTrue(editor(root).getText().getSpans(0,4,android.text.style.StyleSpan.class).length>0);
+                mode(root,"Write");
             });
             scenario.recreate();
             scenario.onActivity(activity -> {
-                View root=activity.getWindow().getDecorView();assertTrue(toggle(root).isChecked());
-                assertTrue(TextFormatting.all(section[0].styles,0,5,1));
-                assertTrue(editor(root).getText().getSpans(0,5,android.text.style.StyleSpan.class).length>0);
+                View root=activity.getWindow().getDecorView();assertNotNull(button(root,"Pen Thick"));assertNotNull(button(root,"Ink Blue"));
+                assertEquals(1.65f,section[0].pending.get(0).strokes.get(0).width,.001f);
             });
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(300);
             Bitmap preview=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
-            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"read-editing-bar.png"))) {
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"bottom-write-controls.png"))) {
                 assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,stream));
             }
             preview.recycle();
         }
         await(() -> !app().unsaved(),10000);
         Notebook.Section saved=new NotebookStore(app().getFilesDir()).read().selected().selected();
-        assertTrue(TextFormatting.all(saved.styles,0,5,1));assertEquals(1,saved.pending.size());
+        assertEquals(0xff446ab3,saved.pending.get(0).strokes.get(0).color);assertTrue(TextFormatting.all(saved.styles,0,4,1));
     }
     @Test public void darkPreviewParagraphAndSectionControlsPreserveInk() throws Exception {
         final Notebook.Book[] draft = {null}; final Notebook.Section[] first = {null}, second = {null};
@@ -431,10 +432,14 @@ public class DeviceSmokeTest {
                     android.graphics.Rect controls = new android.graphics.Rect(), prose = new android.graphics.Rect();
                     assertTrue("Read text is clipped",editor(decor[0]).getGlobalVisibleRect(prose));
                     assertTrue("Read text collapsed",prose.height() >= 100*density);
-                    assertTrue(button(decor[0], "Save ink").getGlobalVisibleRect(controls));
+                    android.graphics.Rect sidebar=new android.graphics.Rect();
+                    assertTrue(button(decor[0],"‹ Notebooks").getGlobalVisibleRect(sidebar));
+                    assertTrue("Page sidebar overlaps text",prose.left>=sidebar.right);
+                    assertTrue("Page sidebar leaves too little text width",prose.width()>250*density);
+                    assertTrue(button(decor[0], "Undo").getGlobalVisibleRect(controls));
                     int ime = decor[0].getRootWindowInsets().getInsets(android.view.WindowInsets.Type.ime()).bottom;
                     int screen = activity.getWindowManager().getCurrentWindowMetrics().getBounds().height();
-                    assertTrue("Save ink is behind the keyboard", controls.bottom <= screen - ime);
+                    assertTrue("Undo is behind the keyboard", controls.bottom <= screen - ime);
                     assertTrue("Read text is behind the keyboard",prose.bottom <= screen-ime);
                     assertTrue("Read text overlaps controls",prose.bottom <= controls.top);
                 });

@@ -19,9 +19,13 @@ public final class Notebook {
     public static final class Stroke {
         public final String id;
         public final List<Point> points;
+        public final float width;
+        public final int color;
         public Stroke(List<Point> points) { this(Notebook.id(), points); }
-        public Stroke(String id, List<Point> points) {
-            this.id = id;
+        public Stroke(List<Point> points,float width,int color) { this(Notebook.id(),points,width,color); }
+        public Stroke(String id,List<Point> points) { this(id,points,1,0); }
+        public Stroke(String id,List<Point> points,float width,int color) {
+            this.id = id; this.width=width; this.color=color;
             this.points = Collections.unmodifiableList(new ArrayList<>(points));
         }
     }

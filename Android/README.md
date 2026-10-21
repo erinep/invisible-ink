@@ -25,23 +25,23 @@ the physical tablet. `-Verify` adds desktop tests/lint; `-SkipBuild` installs th
 already-built APK. The helper never uninstalls or clears data. Native instrumentation
 tests reset their test library and must not be run on a tablet containing real writing.
 
-Create a named book from the library. Its optional first-section name defaults to
-First section. Existing books, including untitled ones, are preserved.
+Create a named book from the library. Its optional first-page name defaults to
+First page. Existing books, including untitled ones, are preserved.
 
 Write provides the pen surface and a short excerpt of surrounding text, insertion
 marker and paragraph number. Preview paragraph marks are not part of stored text.
 A real switch between Write and Read labels changes modes. Read shows full editable prose: select a location or fix words there, then return
 to Write to continue at that cursor. The Android Mix mode has been removed.
 
-Sections appear as a flat tab strip at the top of the paper. The fixed left ‹ button
-returns to notebook selection; + after the last section adds a named section.
-Tap to switch without rebuilding the writing screen. Drag a tab horizontally to
-reorder immediately; no long press is required. Dropping on the left/right half of
-another tab inserts before/after it and saves. One insertion line follows the drop
-edge and is excluded from the drag shadow. Screen readers retain earlier/later
-actions. Library, New section, Manage sections, Writing settings and book renaming
-are in the fixed top-right gear menu. Manage sections contains rename, recoverable trash and
-restore. Keep at least one active section per book. Dark mode is in the library/settings.
+Pages appear in a left sidebar instead of tabs. Names wrap rather than squeeze
+into narrow tabs. Tap a page to switch without rebuilding the writing surface.
+Swipe the list to scroll; drag the small left handle up/down to reorder. A single
+horizontal insertion line shows the destination. Screen readers retain earlier/
+later actions. + Add page stays at the bottom; ‹ Notebooks returns to selection.
+The ☰ button hides/shows the sidebar; its state survives rotation. The sidebar
+narrows in portrait. Storage still uses section IDs internally, preserving all writing.
+The top-right gear includes Manage pages, recoverable trash/restore, model download,
+Manual mode and other settings. Keep at least one active page per notebook.
 
 Fingers do not draw. Completed pen strokes save in the background. Save ink explicitly
 recognizes pending handwriting. Writing settings contains Manual mode, idle/fade
@@ -66,20 +66,22 @@ erasing. Automatic strike-through deletion and paragraph inference are not enabl
 uncertain gestures must not discard writing. See ANDROID_CORRECTION_DESIGN.md.
 No custom spellchecker, automatic rewriting or cloud service has been added.
 
-## Read editing bar (current USB build v0.4)
+## Bottom Write controls (current USB build)
 
-Read has a compact bar for B / I / U, Select all, Cut / Copy / Paste, bullets,
-numbered lists and indentation. Select text before applying bold, italic or underline;
-paragraph tools apply to the current or selected paragraphs. Undo/redo covers these
-edits. Paste uses plain text; imported rich clipboard styling is not supported.
-Fonts, colors, paragraph alignment and a full word-processing feature set are not
-part of this first editing bar. Write keeps its uncluttered excerpt and ink surface.
+The requested writing bar controls the pen, not word-processor formatting. It sits
+at the bottom in Write mode: Save ink, Undo/Redo, + Paragraph, Idle/Fade timing,
+Pen width and Ink colour. Timing buttons open a direct slider and display current
+seconds. Pen offers Thin/Medium/Thick; Ink offers Auto/Blue/Teal/Red/Purple.
+The bar scrolls horizontally on narrower layouts. Read keeps the labeled mode
+switch and Undo/Redo, without pen-only controls or the former formatting toolbar.
 
-Character formatting is saved as optional validated ranges alongside text and moves
-with typing, deletion and recognition. Existing libraries without ranges open as
-plain text. Native spans are rebuilt from that stored model on reopening, not kept
-only in the view. Version code is now 4 (0.4.0), preventing ordinary installation of
-older APKs over formatted writing. Use Update-Tablet.ps1 for the current build.
+Width/colour preferences are remembered on this device and apply to new strokes.
+Each stroke retains its width, colour, pressure and points for undo and recovery;
+changing preferences does not recolour existing ink. Auto follows the paper theme.
+Older stroke data defaults to regular width and Auto. Recognition still uses raw
+points rather than visual appearance. Existing character-format ranges from the
+previous build continue to display and save; removing their toolbar does not strip
+formatting or rewrite text. Current version remains 0.4.0 / code 4.
 
 ## Recovery and boundaries
 

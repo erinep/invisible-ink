@@ -42,6 +42,8 @@ public final class InkView extends View {
     private Canvas activeCanvas;
     private float rasterScale = 1, density;
     private long idleMillis = 3000, fadeMillis = 300;
+    private float penWidth=1;
+    private int penColor, defaultInkColor;
     private long wallTimeOffset;
     private boolean manual;
     private Listener listener;
@@ -58,6 +60,7 @@ public final class InkView extends View {
         setContentDescription("Handwriting paper. Write with your digital pen; fingers do not draw.");
         InkPalette colors = new InkPalette(InkPalette.dark(context));
         setBackgroundColor(colors.paper);
+        defaultInkColor=colors.text;
         pen.setColor(colors.text); pen.setStrokeCap(Paint.Cap.ROUND);
         ruling.setColor(colors.line);
     }
@@ -65,6 +68,11 @@ public final class InkView extends View {
         finishPartial(); removeCallbacks(settle); clearLayers();
         section = value; listener = callback; currentGroup = null;
         restore(); invalidate();
+    }
+    public void appearance(float width,int color) {
+        if(!Float.isFinite(width) || width<.25f || width>3 || (color!=0 && (color>>>24)!=255))
+            throw new IllegalArgumentException("Invalid pen appearance");
+        finishPartial();seal();penWidth=width;penColor=color;
     }
     public boolean isWriting() { return pointer != -1; }
     public void timing(long idle, long fade, boolean isManual) {
@@ -196,7 +204,7 @@ public final class InkView extends View {
     public void finishPartial() {
         if (active == null) return;
         if (!active.isEmpty() && listener != null) {
-            Notebook.Stroke stroke = new Notebook.Stroke(active);
+            Notebook.Stroke stroke = new Notebook.Stroke(active,penWidth,penColor);
             Layer layer = layer(currentGroup);
             layer.canvas.save(); layer.canvas.scale(1 / rasterScale, 1 / rasterScale);
             layer.canvas.drawBitmap(activeBitmap, 0, 0, null); layer.canvas.restore();
@@ -217,16 +225,17 @@ public final class InkView extends View {
                     event.getHistoricalY(index, history) / density, event.getHistoricalPressure(index, history),
                     event.getHistoricalEventTime(history) + wallTimeOffset);
         Notebook.Point previous = active.isEmpty() ? p : active.get(active.size() - 1);
-        active.add(p); segment(activeCanvas, previous, p);
+        active.add(p); segment(activeCanvas, previous, p,penWidth,penColor);
     }
-    private void segment(Canvas canvas, Notebook.Point a, Notebook.Point b) {
-        pen.setStrokeWidth(0.7f + 2.5f * Math.max(0, Math.min(1, b.pressure)));
+    private void segment(Canvas canvas, Notebook.Point a, Notebook.Point b,float width,int color) {
+        pen.setColor(color==0?defaultInkColor:color);
+        pen.setStrokeWidth(width*(0.7f + 2.5f * Math.max(0, Math.min(1, b.pressure))));
         if (a == b) canvas.drawCircle(b.x, b.y, pen.getStrokeWidth() / 2, pen);
         else canvas.drawLine(a.x, a.y, b.x, b.y, pen);
     }
     private void drawStroke(Canvas canvas, Notebook.Stroke stroke) {
         for (int i = 0; i < stroke.points.size(); i++)
-            segment(canvas, stroke.points.get(Math.max(0, i - 1)), stroke.points.get(i));
+            segment(canvas, stroke.points.get(Math.max(0, i - 1)), stroke.points.get(i),stroke.width,stroke.color);
     }
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);

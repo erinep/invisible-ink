@@ -59,7 +59,7 @@ public final class NotebookStore {
                         JSONArray points = new JSONArray();
                         for (Notebook.Point p : stroke.points)
                             points.put(new JSONArray().put(p.x).put(p.y).put(p.pressure).put(p.time));
-                        strokes.put(new JSONObject().put("id", stroke.id).put("points", points));
+                        strokes.put(new JSONObject().put("id", stroke.id).put("points", points).put("width",stroke.width).put("color",stroke.color));
                     }
                 }
                 JSONArray entries = new JSONArray(); s.put("entries", entries);
@@ -121,7 +121,10 @@ public final class NotebookStore {
                             points.add(new Notebook.Point(x, y, pressure, p.getLong(3)));
                         }
                         if (points.isEmpty()) throw new JSONException("Empty ink stroke");
-                        group.strokes.add(new Notebook.Stroke(strokeId, points));
+                        float width=(float)t.optDouble("width",1);int color=t.optInt("color",0);
+                        if(!Float.isFinite(width) || width<.25f || width>3 || (color!=0 && (color>>>24)!=255))
+                            throw new JSONException("Invalid pen appearance");
+                        group.strokes.add(new Notebook.Stroke(strokeId, points,width,color));
                     }
                     if (group.strokes.isEmpty()) throw new JSONException("Empty ink group");
                 }

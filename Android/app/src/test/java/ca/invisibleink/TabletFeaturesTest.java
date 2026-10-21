@@ -16,6 +16,19 @@ public class TabletFeaturesTest {
         assertSame(a,book.sections.get(0)); assertFalse(book.dropSection(trash.id,a.id,true));
         assertFalse(book.dropSection(a.id,a.id,true)); assertFalse(book.dropSection("missing",a.id,false));
     }
+    @Test public void penAppearancePersistsWithRawInkAndOldStrokesGetDefaults() throws Exception {
+        Notebook n=new Notebook();Notebook.Section section=n.selected().selected();Notebook.Group group=new Notebook.Group();
+        group.strokes.add(new Notebook.Stroke(java.util.Collections.singletonList(new Notebook.Point(1,2,.8f,10)),1.65f,0xff446ab3));
+        section.pending.add(group);
+        Notebook copy=NotebookStore.decode(NotebookStore.encode(n));Notebook.Stroke stroke=copy.selected().selected().pending.get(0).strokes.get(0);
+        assertEquals(1.65f,stroke.width,.001f);assertEquals(0xff446ab3,stroke.color);assertEquals(.8f,stroke.points.get(0).pressure,.001f);
+        org.json.JSONObject json=new org.json.JSONObject(NotebookStore.encode(n));
+        org.json.JSONObject old=json.getJSONArray("books").getJSONObject(0).getJSONArray("sections").getJSONObject(0)
+                .getJSONArray("pending").getJSONObject(0).getJSONArray("strokes").getJSONObject(0);
+        old.remove("width");old.remove("color");
+        stroke=NotebookStore.decode(json.toString()).selected().selected().pending.get(0).strokes.get(0);
+        assertEquals(1,stroke.width,0);assertEquals(0,stroke.color);
+    }
     @Test public void movingSectionsPreservesSelectionTrashAndPendingInk() throws Exception {
         Notebook n = new Notebook(); Notebook.Book b = n.selected(); Notebook.Section first = b.selected();
         Notebook.Section trash = new Notebook.Section(); trash.trashed = true; b.sections.add(trash);
