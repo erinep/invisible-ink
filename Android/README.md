@@ -33,14 +33,13 @@ marker and paragraph number. Preview paragraph marks are not part of stored text
 Read shows full editable prose: select a location or fix words there, then return
 to Write to continue at that cursor. The Android Mix mode has been removed.
 
-Sections appear as scrollable tabs above the writing area. Tap to switch; hold a tab
-and drag left/right to reorder without opening a menu. Dropping on the left/right
-half of another tab inserts before/after it and saves immediately. The selected tab
-stays highlighted and + adds a named section. Screen readers have earlier/later
-actions on each tab. The small ⋯ button contains infrequent section management
-(rename, recoverable trash and restore). Keep at least one active section per book.
-The book-title menu contains book renaming and Writing settings. Dark mode is in
-the library/settings.
+Sections appear as a flat tab strip at the top of the paper, with no extra top toolbar.
+Tap to switch without rebuilding the writing screen. Drag a tab horizontally to
+reorder immediately; no long press is required. Dropping on the left/right half of
+another tab inserts before/after it and saves. Screen readers retain earlier/later
+actions. Library, New section, Manage sections, Writing settings and book renaming
+are in the bottom ⋯ menu. Manage sections contains rename, recoverable trash and
+restore. Keep at least one active section per book. Dark mode is in the library/settings.
 
 Fingers do not draw. Completed pen strokes save in the background. Save ink explicitly
 recognizes pending handwriting. Writing settings contains Manual mode, idle/fade

@@ -126,7 +126,7 @@ public class DeviceSmokeTest {
                 assertNull(button(root,"Reorder sections")); assertNull(button(root,"Backup and import"));
                 assertEquals("Opening thoughts",app().library.selected().selected().title);
             });
-            click("⋯"); assertNotNull(node("1. Opening thoughts"));
+            click("⋯"); click("Manage sections"); assertNotNull(node("1. Opening thoughts"));
             Bitmap preview=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
             try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"sections-navigator.png"))) {
                 assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,stream));
@@ -146,7 +146,7 @@ public class DeviceSmokeTest {
         });
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),name).performClick());
-            click("⋯"); click("+ Section"); click("Save");
+            click("⋯"); click("Manage sections"); click("+ Section"); click("Save");
             main(() -> assertEquals(1,book[0].sections.size()));
             enter("Name","Second passage"); click("Save");
             main(() -> { assertEquals(2,book[0].sections.size()); assertEquals("Second passage",book[0].selected().title); });
@@ -154,13 +154,13 @@ public class DeviceSmokeTest {
                 View root=activity.getWindow().getDecorView(); button(root,"Read").performClick();
                 editor(root).setText("Keep this second passage too.");
             });
-            click("⋯"); click("Options for Second passage"); click("Move to trash"); click("Move to trash");
+            click("⋯"); click("Manage sections"); click("Options for Second passage"); click("Move to trash"); click("Move to trash");
             main(() -> { assertTrue(book[0].sections.get(1).trashed); assertEquals("Opening",book[0].selected().title); });
-            click("⋯"); click("Restore"); click("Second passage");
+            click("⋯"); click("Manage sections"); click("Restore"); click("Second passage");
             main(() -> { assertFalse(book[0].sections.get(1).trashed);
                 assertEquals("Keep this second passage too.",book[0].sections.get(1).text);
                 assertEquals("Preserve the opening words.",book[0].sections.get(0).text); });
-            click(name+" ▾"); click("Writing settings"); assertNotNull(node("Retry saving")); click("Done");
+            click("⋯"); click("Writing settings"); assertNotNull(node("Retry saving")); click("Done");
         }
         await(() -> !app().unsaved(),10000); assertNull(app().saveError);
     }
@@ -183,7 +183,7 @@ public class DeviceSmokeTest {
             long down=SystemClock.uptimeMillis();
             MotionEvent event=MotionEvent.obtain(down,down,MotionEvent.ACTION_DOWN,from.centerX(),from.centerY(),0);
             event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle();
-            SystemClock.sleep(800);
+            SystemClock.sleep(30);
             for(int step=1;step<=16;step++) {
                 float x=from.centerX()+(to.right-6-from.centerX())*step/16f;
                 event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_MOVE,x,from.centerY(),0);

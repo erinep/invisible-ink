@@ -260,3 +260,22 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   with First still selected. No production data was used by instrumentation.
 - Installed successfully on physical tablet R52NB0BKGZK with replacement and opened
   the app. Existing app data retained. Feel/pen gesture validation awaits user feedback.
+
+### Direct USB follow-up — quicker tabs and clean top edge
+
+- Removed the entire top navigation toolbar and + button: only the section tabs
+  remain above the paper. Restyled tabs with flat sans-serif labels and a subtle
+  paper-shaped selected outline. Library, New section, Manage sections, Writing
+  settings and rename are consolidated in the bottom ⋯ menu.
+- Direct horizontal movement past touch slop now starts dragging without a long
+  press. Ordinary taps still switch. Section switching rebinds the existing editor
+  and ink surface instead of rebuilding the whole desk; partial ink saves first.
+- Build/lint and 44 JVM/Robolectric checks pass, including same-surface reuse and
+  absence of extra top controls. All 11 native emulator checks pass, with a 30ms
+  touch-down before drag instead of the former 800ms hold, visual/saved tab order,
+  pending ink preservation, switching, menu paths and keyboard orientations.
+  Inspected quick-tabs.png. Emulator shut down after verification.
+- Tablet update attempted, but ADB lists no physical tablet. Current verified APK
+  is ready at Android/app/build/outputs/apk/debug/app-debug.apk. User asked to
+  reconnect/unlock; NEXT run Update-Tablet.ps1 -Serial R52NB0BKGZK -SkipBuild.
+  Do not claim this follow-up was installed until that command succeeds.

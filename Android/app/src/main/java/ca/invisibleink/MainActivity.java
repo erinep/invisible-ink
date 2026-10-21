@@ -34,6 +34,7 @@ public final class MainActivity extends Activity {
     private Notebook.Book book;
     private Notebook.Section section;
     private InkView ink;
+    private InkView.Listener inkListener;
     private CursorEditor editor;
     private TextView status, heading, dates;
     private TextView excerpt;
@@ -135,15 +136,6 @@ public final class MainActivity extends Activity {
     }
     private void showBook() {
         base(); libraryScreen = false; book = app.library.selected(); section = book.selected();
-        LinearLayout navigation = row();
-        navigation.addView(button("‹ Library", () -> { saveNow(); showLibrary(); }));
-        Button bookActions = button(book.title + " ▾", this::bookMenu);
-        bookActions.setMaxWidth(dp(240)); bookActions.setMaxLines(1);
-        bookActions.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        navigation.addView(bookActions);
-        Button manage = button("⋯", this::manageSections); manage.setContentDescription("Manage sections");
-        navigation.addView(manage);
-        scrollRow(root, navigation);
         heading = label("", 20);
         tabScroll = new HorizontalScrollView(this); tabScroll.setHorizontalScrollBarEnabled(false);
         sectionTabs = row(); tabScroll.addView(sectionTabs);
@@ -183,7 +175,7 @@ public final class MainActivity extends Activity {
         });
         writingArea.addView(editor);
         ink = new InkView(this); writingArea.addView(ink);
-        ink.bind(section, new InkView.Listener() {
+        inkListener = new InkView.Listener() {
             public String begin() {
                 handler.removeCallbacks(autoRecognize);
                 capturedAnchor = editor.getSelectionStart() < 0 ? section.caret : editor.getSelectionStart();
@@ -208,7 +200,8 @@ public final class MainActivity extends Activity {
             public void settled() { /* Recognition has its own minimum pause for whole words. */ }
             public void eraser() { eraseLast(); }
             public boolean canFade() { return !app.unsaved() && app.saveError == null; }
-        });
+        };
+        ink.bind(section, inkListener);
         ink.timing(book.idleMillis, book.fadeMillis, book.manual);
         if (app.recognitionPaused(section)) ink.reloadPending();
         LinearLayout controls = row();
@@ -219,6 +212,7 @@ public final class MainActivity extends Activity {
         controls.addView(button("Save ink", () -> recognize(true)));
         controls.addView(button("Undo", () -> undo(false)));
         controls.addView(button("Redo", () -> undo(true)));
+        Button more = button("⋯", this::deskMenu); more.setContentDescription("More options"); controls.addView(more);
         scrollRow(root, controls);
         status = label("", 13); status.setPadding(dp(6), dp(4), dp(6), 0);
         LinearLayout footer = row(); footer.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
@@ -260,6 +254,7 @@ public final class MainActivity extends Activity {
             if (child.getTag() instanceof Notebook.Section) {
                 Notebook.Section item = (Notebook.Section)child.getTag();
                 String title = item.title.isEmpty() ? "Untitled section" : item.title;
+                child.setSelected(item == section);
                 ((Button)child).setText(title); child.setContentDescription("Section: " + title);
             }
         }
@@ -373,6 +368,25 @@ public final class MainActivity extends Activity {
         }));
         dialog.show();
     }
+    private void switchSection(Notebook.Section next) {
+        if (next == section) return;
+        saveNow(); handler.removeCallbacks(autoRecognize);
+        section = next; book.selectedSection = next.id;
+        updating = true; editor.setText(next.text); editor.setSelection(Math.min(next.caret,next.text.length())); updating = false;
+        ink.bind(next,inkListener); ink.timing(book.idleMillis,book.fadeMillis,book.manual);
+        if (app.recognitionPaused(next)) ink.reloadPending();
+        refresh(); app.save();
+    }
+    private void deskMenu() {
+        new AlertDialog.Builder(this).setTitle(book.title)
+                .setItems(new String[]{"Library","New section","Manage sections","Writing settings","Rename book"}, (d,i) -> {
+                    if (i==0) { saveNow(); showLibrary(); }
+                    else if(i==1) addSection();
+                    else if(i==2) manageSections();
+                    else if(i==3) settings();
+                    else prompt("Book name",book.title,value -> {book.title=value;app.save();});
+                }).show();
+    }
     private void addSection() {
         saveNow(); prompt("New section", "", name -> {
             Notebook.Section added = new Notebook.Section(); added.title = name; book.sections.add(added);
@@ -385,8 +399,37 @@ public final class MainActivity extends Activity {
         for (Notebook.Section item : book.sections) if (!item.trashed) {
             String title = item.title.isEmpty() ? "Untitled section" : item.title;
             Button tab = button(title, () -> {
-                if (section == item) return;
-                saveNow(); book.selectedSection = item.id; app.save(); showBook();
+                switchSection(item);
+            });
+            tab.setTextSize(15); tab.setTypeface(Typeface.DEFAULT, Typeface.NORMAL);
+            tab.setMinWidth(0); tab.setMinimumWidth(0); tab.setMinHeight(dp(44)); tab.setMinimumHeight(dp(44));
+            tab.setPadding(dp(18),dp(6),dp(18),dp(6)); tab.setStateListAnimator(null); tab.setElevation(0);
+            android.graphics.drawable.GradientDrawable active = new android.graphics.drawable.GradientDrawable();
+            active.setColor(colors.paper); active.setCornerRadii(new float[]{dp(10),dp(10),dp(10),dp(10),0,0,0,0});
+            active.setStroke(dp(1),colors.line);
+            android.graphics.drawable.StateListDrawable background = new android.graphics.drawable.StateListDrawable();
+            background.addState(new int[]{android.R.attr.state_selected}, active);
+            background.addState(new int[]{},new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            tab.setBackgroundTintList(null); tab.setBackground(background);
+            tab.setTextColor(colors.text);
+            final float[] down = new float[2]; final boolean[] dragging = {false};
+            tab.setOnTouchListener((v,event) -> {
+                switch(event.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        down[0]=event.getX(); down[1]=event.getY(); dragging[0]=false;
+                        v.getParent().requestDisallowInterceptTouchEvent(true); return false;
+                    case android.view.MotionEvent.ACTION_MOVE:
+                        if (!dragging[0] && Math.abs(event.getX()-down[0]) > android.view.ViewConfiguration.get(this).getScaledTouchSlop()) {
+                            saveNow(); dragging[0]=v.startDragAndDrop(android.content.ClipData.newPlainText("Section",item.id),
+                                    new View.DragShadowBuilder(v),item.id,0);
+                            v.setPressed(false); return dragging[0];
+                        }
+                        return dragging[0];
+                    case android.view.MotionEvent.ACTION_UP:
+                    case android.view.MotionEvent.ACTION_CANCEL:
+                        v.getParent().requestDisallowInterceptTouchEvent(false); return dragging[0];
+                    default: return false;
+                }
             });
             tab.setTag(item); tab.setSelected(item == section); tab.setMaxWidth(dp(220)); tab.setMaxLines(1);
             tab.setEllipsize(android.text.TextUtils.TruncateAt.END); tab.setContentDescription("Section: " + title);
@@ -441,7 +484,6 @@ public final class MainActivity extends Activity {
                 if (tabScroll != null && tab.getParent() == sectionTabs) tabScroll.smoothScrollTo(Math.max(0, tab.getLeft()-dp(24)),0);
             });
         }
-        Button add = button("+", this::addSection); add.setContentDescription("New section"); sectionTabs.addView(add);
     }
     private void manageSections() {
         saveNow();
