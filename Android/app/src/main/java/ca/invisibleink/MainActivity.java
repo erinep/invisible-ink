@@ -325,10 +325,14 @@ public final class MainActivity extends Activity {
     private void prompt(String title, String initial, java.util.function.Consumer<String> action, boolean allowEmpty) {
         EditText input = new EditText(this); input.setSingleLine(true); input.setText(initial);
         input.setSelectAllOnFocus(true);
-        new AlertDialog.Builder(this).setTitle(title).setView(input).setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", (d, which) -> {
-                    String value = input.getText().toString().trim(); if (allowEmpty || !value.isEmpty()) action.accept(value);
-                }).show();
+        input.setContentDescription("Name");
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(title).setView(input).setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", null).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String value = input.getText().toString().trim();
+            if (!allowEmpty && value.isEmpty()) { input.setError("Enter a name"); return; }
+            dialog.dismiss(); action.accept(value);
+        });
     }
     private void renameSection(Notebook.Section target, Runnable after) {
         prompt("Rename section", target.title, value -> {

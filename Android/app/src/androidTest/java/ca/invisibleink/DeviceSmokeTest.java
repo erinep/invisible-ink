@@ -20,6 +20,25 @@ import static org.junit.Assert.*;
 /** Runs on an Android device/emulator, including the actual ML Kit native library. */
 @RunWith(AndroidJUnit4.class)
 public class DeviceSmokeTest {
+    @org.junit.Before public void isolatedTestLibrary() throws Exception {
+        // Instrumentation is for dedicated test devices only. Avoid exponential
+        // fixture growth when the additive-import test is run repeatedly.
+        await(() -> !app().unsaved(),30000);
+        main(() -> { app().library=new Notebook(); app().library.selected(); app().save(); });
+        await(() -> !app().unsaved(),10000);
+    }
+    @Test public void burstSavingCommitsNewestRevisionAndPendingInk() throws Exception {
+        final String expected="Final burst revision 99";
+        main(() -> {
+            Notebook.Section section=app().library.selected().selected();
+            Notebook.Group group=new Notebook.Group(); group.strokes.add(stroke(10,10,20,20)); section.pending.add(group);
+            for(int i=0;i<100;i++) { section.text="Final burst revision "+i; section.caret=section.text.length(); app().save(); }
+            assertTrue(app().unsaved());
+        });
+        await(() -> !app().unsaved(),10000); assertNull(app().saveError);
+        Notebook.Section restored=new NotebookStore(app().getFilesDir()).read().selected().selected();
+        assertEquals(expected,restored.text); assertEquals(1,restored.pending.size());
+    }
     private InkApplication app() {
         return (InkApplication)InstrumentationRegistry.getInstrumentation().getTargetContext().getApplicationContext();
     }
@@ -117,6 +136,33 @@ public class DeviceSmokeTest {
         await(() -> !app().unsaved(),10000);
         Notebook disk=new NotebookStore(app().getFilesDir()).read(); assertEquals(name,disk.selected().title);
         assertEquals("Opening thoughts",disk.selected().selected().title);
+    }
+    @Test public void sectionCreationTrashRestoreAndSettingsKeepWriting() throws Exception {
+        String name="Section workflow " + Notebook.id(); Notebook.Book[] book={null};
+        main(() -> {
+            book[0]=new Notebook.Book(); book[0].title=name; book[0].manual=true;
+            book[0].selected().title="Opening"; book[0].selected().text="Preserve the opening words.";
+            app().library.books.add(book[0]); app().library.selectedBook=book[0].id; app().save();
+        });
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),name).performClick());
+            click("Sections ▾"); click("+ Section"); click("Save");
+            main(() -> assertEquals(1,book[0].sections.size()));
+            enter("Name","Second passage"); click("Save");
+            main(() -> { assertEquals(2,book[0].sections.size()); assertEquals("Second passage",book[0].selected().title); });
+            scenario.onActivity(activity -> {
+                View root=activity.getWindow().getDecorView(); button(root,"Read").performClick();
+                editor(root).setText("Keep this second passage too.");
+            });
+            click("Sections ▾"); click("Options for Second passage"); click("Move to trash"); click("Move to trash");
+            main(() -> { assertTrue(book[0].sections.get(1).trashed); assertEquals("Opening",book[0].selected().title); });
+            click("Sections ▾"); click("Restore"); click("Second passage");
+            main(() -> { assertFalse(book[0].sections.get(1).trashed);
+                assertEquals("Keep this second passage too.",book[0].sections.get(1).text);
+                assertEquals("Preserve the opening words.",book[0].sections.get(0).text); });
+            click(name+" ▾"); click("Writing settings"); assertNotNull(node("Retry saving")); click("Done");
+        }
+        await(() -> !app().unsaved(),10000); assertNull(app().saveError);
     }
     @Test public void darkPreviewParagraphAndSectionControlsPreserveInk() throws Exception {
         final Notebook.Book[] draft = {null}; final Notebook.Section[] first = {null}, second = {null};
@@ -238,6 +284,7 @@ public class DeviceSmokeTest {
             scenario.onActivity(activity -> {
                 View root = activity.getWindow().getDecorView();
                 button(root, app().library.selected().title).performClick(); assertNull(button(root,"Mix")); button(root, "Read").performClick();
+                editor(root).setText("A paragraph to review and correct.\nThe second paragraph keeps its place.");
             });
             for (int orientation : new int[]{android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
                     android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT}) {

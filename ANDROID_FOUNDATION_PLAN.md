@@ -39,7 +39,7 @@ suggest rather than rewrite. Export/Drive sync are explicitly deferred.
   cannot be made trustworthy, deliver a clear design note rather than a destructive
   heuristic. Investigate deliberate strike-through with conservative opt-in or
   confirmation and undo; never silently remove uncertain ink. No intrusive autocorrect.
-- [ ] 5. Review recovery, saving/recognition races and usability end to end; build, lint,
+- [x] 5. Review recovery, saving/recognition races and usability end to end; build, lint,
   meaningful tests and native Android emulator tests. Inspect both orientations,
   keyboard, light/dark, naming and section navigation. Package the upgraded APK,
   document implemented fixes versus investigations and physical-test limitations.
@@ -192,3 +192,36 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   version/signature compatibility and preserved library, package release with checksum,
   record remaining limitations honestly. Pause automation only at a verified final
   handoff or 08:00 Toronto cutoff. No physical Samsung/Staedtler tests performed.
+
+### Final review and handoff — October 21
+
+- Reviewed all foundation paths. Fixed a paste-boundary issue: subsequent typing
+  could merge into a prior paste action; actions now carry explicit merge eligibility.
+  Added regression coverage. Required section/book-name prompts now retain blank
+  input with an error instead of silently closing. Distinct Name accessibility label
+  allows reliable section editing with assistive tools.
+- Stress review exposed heap exhaustion after repeated native test runs exponentially
+  duplicated every prior fixture via additive import. Tests now isolate their test
+  library before each check (dedicated test devices only). Also fixed an application
+  save-queue risk: retain only active/newest waiting snapshots instead of queuing a
+  library copy per save. Native 100-save burst and JVM failure/retry/bounds tests pass.
+  Whole-library memory scaling remains an explicit limit; no claim of arbitrary size.
+- Added native add-section, empty-name validation, confirmed trash, restore and book
+  settings workflow checks. Read keyboard screenshots now contain nonempty sample
+  paragraphs, visually inspected in both orientations; dark Write also inspected.
+- Final v0.3 build and 42 JVM/Robolectric tests pass. Lint: 0 errors, 4 warnings
+  (three optional test dependency notices and paragraph-number string heuristic).
+  Full native suite: OK (10 tests). Separate offline recognition: OK (1 test),
+  emulator connectivity confirmed Active default network: none. No physical tests.
+- v0.3 versionCode 3; apksigner verifies v0.2 and v0.3 have identical certificates.
+  Replacement install succeeds and reports 0.3.0. Stopped library SHA-256 identical
+  before/after reinstall (f19b3bad3945fbf288cb02a5b0ed79bc99f89b66b69f6bbe220bc36213ac8ecf).
+- Updated Android/README.md and ANDROID_HANDOFF.md to the actual UI, use, evidence,
+  session history limitation, conservative paragraph/correction decisions and deferred
+  exports. Preserved Windows app, existing storage format and transfer implementation.
+- Foundation milestones are complete within their stated conservative scope. Final
+  local APK packaging/checksum and automation pause are the last handoff steps.
+
+- Packaged release/InvisibleInk-Android-v0.3.0/InvisibleInk.apk with handoff and SHA256SUMS.txt.
+  APK SHA-256: 74df84848e46f4a294dac5985c02ed40cfbc55005552c337a5d7db29a2a558a9
+  All scoped work complete; automation will be paused at this verified handoff.

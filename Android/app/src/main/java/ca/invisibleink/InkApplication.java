@@ -46,6 +46,8 @@ public class InkApplication extends Application {
     private DigitalInkRecognizer recognizer;
     Exception recognitionSetupError;
     private long revision, savedRevision;
+    private boolean writingSnapshot;
+    private Notebook pendingSnapshot;
 
     @Override public void onCreate() {
         super.onCreate(); store = new NotebookStore(getFilesDir());
@@ -67,16 +69,27 @@ public class InkApplication extends Application {
     public boolean unsaved() { return savedRevision < revision; }
     public void save() {
         if (library == null || loadError != null) return;
-        Notebook snapshot = library.copy(); final long version = ++revision;
+        // Keep at most the active write and the newest waiting snapshot. Rapid pen-up
+        // events must not queue an entire library copy for every intermediate revision.
+        pendingSnapshot = library.copy(); ++revision;
+        writePending(); changed();
+    }
+    private void writePending() {
+        if (writingSnapshot || pendingSnapshot == null) return;
+        final Notebook snapshot = pendingSnapshot; final long version = revision;
+        pendingSnapshot = null; writingSnapshot = true;
         disk.execute(() -> {
-            try {
-                store.write(snapshot);
-                main.post(() -> { savedRevision = version; saveError = null; changed(); });
-            } catch (Exception e) {
-                main.post(() -> { saveError = "Save failed. Keep the app open and retry: " + e.getMessage(); changed(); });
-            }
+            String failure = null;
+            try { store.write(snapshot); }
+            catch (Exception e) { failure = "Save failed. Keep the app open and retry: " + e.getMessage(); }
+            final String error = failure;
+            main.post(() -> {
+                writingSnapshot = false;
+                if (error == null) { savedRevision = version; saveError = null; }
+                else saveError = error;
+                writePending(); changed();
+            });
         });
-        changed();
     }
     public void downloadModel() {
         if (model == null || downloading) return;

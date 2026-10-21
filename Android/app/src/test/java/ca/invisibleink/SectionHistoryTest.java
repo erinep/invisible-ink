@@ -14,6 +14,13 @@ public class SectionHistoryTest {
         h.undo(s); assertEquals("ab",s.text); h.undo(s); assertEquals("",s.text);
         h.redo(s); assertEquals("ab",s.text); h.redo(s); h.redo(s); assertEquals("ab\npaste",s.text);
     }
+    @Test public void typingAfterPasteDoesNotJoinThePasteAction() {
+        Notebook.Section s=new Notebook.Section(); SectionHistory h=new SectionHistory();
+        Notebook.Section before=s.copy(); s.replace(0,0,"pasted",1); h.record(before,s,"Typing",100,false);
+        before=s.copy(); s.replace(6,0,"x",2); h.record(before,s,"Typing",200,true);
+        before=s.copy(); s.replace(7,0,"y",3); h.record(before,s,"Typing",300,true);
+        h.undo(s); assertEquals("pasted",s.text); h.undo(s); assertEquals("",s.text);
+    }
     @Test public void recognitionUndoRestoresRawPressureAnchorAndDatesWithoutRenaming() {
         Notebook.Section s = new Notebook.Section(); s.text="Start"; s.caret=5;
         Notebook.Group g = new Notebook.Group(); g.anchor=5; g.started=10; g.ended=20;

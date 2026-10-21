@@ -121,6 +121,34 @@ public class AndroidWorkflowTest {
         assertEquals("Keep these words",section.text); assertEquals(4,section.caret);
         controller.pause().stop().destroy();
     }
+    @Test public void boundedSaveRetainsNewestRevisionAndRecoversAfterFailure() throws Exception {
+        InkApplication saving=new InkApplication(); saving.library=new Notebook();
+        File blocked=Files.createTempFile("blocked-library", ".tmp").toFile();
+        ReflectionHelpers.setField(saving,"store",new NotebookStore(blocked));
+        try {
+            for(int i=0;i<100;i++) { saving.library.selected().selected().text="Revision "+i; saving.save(); }
+            Notebook waiting=ReflectionHelpers.getField(saving,"pendingSnapshot");
+            assertNotNull(waiting); assertEquals("Revision 99",waiting.selected().selected().text);
+            long deadline=System.currentTimeMillis()+5000;
+            while(System.currentTimeMillis()<deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                boolean active=ReflectionHelpers.getField(saving,"writingSnapshot");
+                if(!active && saving.saveError!=null)break;
+                Thread.sleep(10);
+            }
+            assertNotNull(saving.saveError); assertTrue(saving.unsaved());
+            NotebookStore working=new NotebookStore(Files.createTempDirectory("retry-library").toFile());
+            ReflectionHelpers.setField(saving,"store",working); saving.save();
+            deadline=System.currentTimeMillis()+5000;
+            while(saving.unsaved() && System.currentTimeMillis()<deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle(); Thread.sleep(10);
+            }
+            assertFalse(saving.unsaved()); assertNull(saving.saveError);
+            assertEquals("Revision 99",working.read().selected().selected().text);
+        } finally {
+            java.util.concurrent.ExecutorService disk=ReflectionHelpers.getField(saving,"disk"); disk.shutdownNow();
+        }
+    }
     @Test public void capturesPressureAndRejectsFingersAndCancellation() {
         Application context = app(); FrameLayout parent = new FrameLayout(context); InkView view = new InkView(context);
         parent.addView(view); view.layout(0, 0, 1000, 600);

@@ -1,124 +1,90 @@
 # Invisible Ink for Android
 
-Native tablet prototype for Samsung Tab S7+ and a Staedtler digital pen.
-The Windows app is separate and unchanged. Work is on the `android` Git branch.
+Native tablet app targeting Samsung Tab S7+ with a Staedtler digital pen.
+Windows remains separate and unchanged. Local work is on the android branch.
 
-## Build
+## Build and install
 
-Java 17, Android SDK platform 35 and Android build tools are required. The Gradle
-8.9 wrapper is included and verifies its distribution checksum. Set `JAVA_HOME`
-and `ANDROID_HOME`, or use the existing workspace-local `.android-tools` setup.
+Use Java 17, Android SDK platform 35 and build tools. The Gradle 8.9 wrapper verifies
+its distribution checksum. The project has an ignored workspace-local SDK/JDK.
+Run `./Build-Android.ps1 -Verify` from the project root in PowerShell. It builds the
+APK, runs JVM/Robolectric tests and Android lint. The APK is at
+`Android/app/build/outputs/apk/debug/app-debug.apk`.
 
-From the project root in PowerShell:
+The v0.3 handoff copy is `release/InvisibleInk-Android-v0.3.0/InvisibleInk.apk`.
+Copy it to the tablet and open it in My Files. Install over the existing app to keep
+its private library. Do not uninstall first. App identity and local debug signing key
+are unchanged; this is a local test build, not a Play Store release.
 
-```powershell
-./Build-Android.ps1 -Verify
-```
+## Writing and navigation
 
-The installable debug APK is `Android/app/build/outputs/apk/debug/app-debug.apk`.
-The current verified copy is also in `release/InvisibleInk-Android-v0.2.0/InvisibleInk.apk`.
-Copy it to the tablet and open it in My Files to install. Android may ask to allow
-installation from that app. Future builds can update this installation when signed
-with the same debug key. This is a local test build, not a Play Store release.
+Create a named book from the library. Its optional first-section name defaults to
+First section. Existing books, including untitled ones, are preserved.
 
-## Use
+Write provides the pen surface and a short excerpt of surrounding text, insertion
+marker and paragraph number. Preview paragraph marks are not part of stored text.
+Read shows full editable prose: select a location or fix words there, then return
+to Write to continue at that cursor. The Android Mix mode has been removed.
 
-Open a book, then write on the paper with the pen. Fingers do not draw. Completed
-strokes are saved in the background; the status line distinguishes saving, saved
-and save failures. A live stroke is kept in memory until pen-up or an ordinary
-app lifecycle interruption; abrupt process loss during that stroke cannot recover
-samples that have not yet been saved.
+Sections opens one navigator. Tap a section to open it; its options menu renames,
+moves earlier/later or moves it to trash with confirmation. Add and restore are
+in that navigator. Keep at least one active section per book. The book-title menu
+contains book renaming and Writing settings. Dark mode is in the library/settings.
 
-Settings contains the idle delay, fade duration, Manual mode, and English model
-download. Download the English model once while online. Recognition then runs
-on the tablet. Writing can continue without the model, with original ink retained
-for later recognition. `Save ink` explicitly recognizes pending handwriting.
+Fingers do not draw. Completed pen strokes save in the background. Save ink explicitly
+recognizes pending handwriting. Writing settings contains Manual mode, idle/fade
+controls and the English model download. Download once online; recognition then
+runs on the tablet. Without the model, original ink remains available for later use.
+Automatic recognition waits for a sufficient pen pause and successful saving.
 
-Automatic recognition waits for at least a 1.5 second pen pause even if the visual
-idle delay is zero. This lets letters that disappear between strokes be recognized
-as a phrase. Visual fading and recognition are independent.
++ Paragraph inserts an explicit, undoable break and gives paragraph-number feedback.
+Earlier pending ink stays before the break; subsequent ink follows it. Keyboard
+Enter uses the same rule. Recognition line wrapping does not invent paragraphs.
 
-Write uses the full writing surface. Mix shows editable prose over a writing area.
-Read shows editable prose. The bottom-right **+ Paragraph** button inserts a deliberate
-line break and confirms the new paragraph with a brief message and tactile feedback.
-Handwriting already written stays before the break; subsequent handwriting starts
-after it, even if recognition is still running. Keyboard Enter follows the same rule.
-Recognition line wrapping is joined with spaces rather than creating extra paragraphs.
-Pending ink
-keeps its captured insertion destination when you type elsewhere. Date ranges are
-retained in metadata; the current reading UI displays a section date summary.
+Undo and Redo cover text edits, paragraphs, strokes, erasing and recognition. Undo
+recognition restores original ink, pressure and insertion anchors. Restored history
+pauses automatic recognition until new handwriting or an explicit Save ink action.
+An outstanding recognition result cannot overwrite an undo. History survives section
+switching and Activity recreation during this app session. It resets after process
+restart and is bounded to 60 actions per section with a text memory budget. Paste
+and paragraph actions stay separate from ordinary coalesced typing.
 
-The book menu renames books and sections, moves a section to trash, restores it,
-and exports the current section's text using Android's share chooser. `Undo ink`
-removes the last unrecognized stroke; a pen eraser tap invokes the same action.
+A pen eraser tap removes the last unrecognized stroke; this is undoable, not spatial
+erasing. Automatic strike-through deletion and paragraph inference are not enabled:
+uncertain gestures must not discard writing. See ANDROID_CORRECTION_DESIGN.md.
+No custom spellchecker, automatic rewriting or cloud service has been added.
 
-Turn on **Dark mode** in the library or Settings. The preference is remembered on
-this device and covers the paper, pen, text and dialogs. Write mode has a short
-excerpt above the paper showing the insertion point, current paragraph number and
-paragraph breaks (¶); these preview marks do not enter your saved writing.
-Use **Rename section** or **Reorder sections** at the top of a book, or the
-**Rename / reorder** option inside Sections. The manager's arrows move sections
-earlier/later and preserve their text, pending ink, dates and selection. An empty
-section name returns to the untitled label.
+## Recovery and boundaries
 
-`Backup and import` is available in the library and book menu. Save a full library
-backup using Android's file picker; the JSON includes text, pending handwriting,
-pressure, dates, settings and trash. Importing a backup adds independent copies as
-new books and keeps your existing library and current selection. Importing the
-same backup twice creates two copies. An invalid backup leaves the library intact.
-Files are read and written in the background, with progress and errors in the status
-line. Use the file picker to choose local tablet storage or another installed provider.
+The app's private versioned library JSON includes text, dates, settings, trash and
+pending ink points/pressure/times. Saving flushes a new snapshot and atomically
+replaces the committed file. Recognized text and removal of captured ink commit
+together. Failed/empty recognition preserves ink. Corrupt libraries are reported
+and preserved instead of silently reset. Date ranges remain metadata; Read shows
+a section date summary rather than margin annotations.
 
-To bring writing over from Windows, copy a section's UTF-8 `writing.txt` file to the
-tablet, then choose `Import text file as a new book`. Unicode and deliberate paragraph
-breaks are preserved. Plain-text imports receive an import date; Windows metadata
-and unfinished Windows ink are not included. Full Android backups preserve the
-metadata and pending ink for Android writing. Import files currently have a 32 MB limit.
+Ordinary app pause/rotation preserves a partial stroke. Abrupt process loss during
+a live stroke can lose samples not yet saved. Fading uses bounded raster layers;
+an oldest visual fade can end early under extreme input, while raw ink is retained.
 
-Current verification: APK build and Android lint passed (0 errors), along with
-33 JVM/Robolectric tests and 6 native Android emulator tests. Recognition of the
-synthetic printed-ink sample also passed with no active network. A landscape
-screenshot and keyboard screenshots in both orientations were inspected. Visible
-pane and toolbar bounds were checked after the keyboard animation. Physical Tab S7+
-checks remain outstanding.
+Export/import menus are hidden while the core writing structure is being refined.
+Existing transfer implementation and recovery tests remain in the source. There is
+no new export, Google Drive, sync or publishing work in this pass.
 
-## Recovery and limits
+## Verification and remaining physical checks
 
-The library is one versioned JSON file in the app's private files directory. It
-includes books, sections, trashed sections, text, date ranges and original pending
-points, pressure and timestamps. Every save flushes a `.new` snapshot, then
-atomically replaces the committed file. Recognized text and removal of its input
-ink are committed together. Failed or empty recognition leaves pending ink intact.
-A damaged committed file is reported and preserved rather than silently replaced.
+See ANDROID_FOUNDATION_PLAN.md for exact checkpoints and ANDROID_HANDOFF.md for
+current handoff evidence. JVM UI tests use a recognition test double; actual ML Kit
+startup/recognition is verified separately on an API 33 Android emulator with native
+instrumentation. DeviceSmokeTest creates test content and is for test devices only.
+Its model needs internet on first download. It covers naming, sections/trash/restore,
+settings, pressure, partial-stroke recovery, actual recognition, undo races, saving,
+recreation, hidden transfer data safety and visible keyboard layouts in both orientations.
 
-This is not Windows feature parity yet. Shared text/ink undo-redo,
-Windows ink/metadata migration, margin date annotations,
-paper/font options and a polished tablet layout remain follow-up work. Visible
-fading previews use bounded raster layers; at extreme input rates an oldest visual
-fade can end early, while its original points remain available for recognition.
-
-## Verification
-
-`-Verify` builds the APK, runs unit and Robolectric tests, and runs Android lint.
-Tests cover edit destinations, Unicode, recovery snapshots, changed input during
-recognition, section isolation, trash, stylus pressure, cancellation, 12,000 samples
-with intermediate frames, editing and Activity recreation. Robolectric tests use
-a recognition test double: the SDK's optimized Android bytecode does not verify
-on a desktop JVM. They do not establish native recognition or physical pen latency.
-
-`DeviceSmokeTest` runs on an Android emulator/device and checks actual SDK startup,
-editable UI/recreation, saving, model download, and recognition of synthetic printed
-ink. Its model test needs internet on first use. Run it only against the intended
-test device; it creates test content.
-
-## Physical Tab S7+ checklist
-
-- Write naturally with your palm on the screen. Check pressure and latency.
-- Try quick lettering, cursive, long strokes, and writing during a prior fade.
-- Test zero and three-second idle delays, instant and gradual fade, and Manual mode.
-- Download English, disable internet, and recognize several phrases of your writing.
-- Type before pending handwriting, then Save ink and check its insertion position.
-- Rotate with pending ink; background and reopen the app; restart with unfinished ink.
-- Check the Staedtler eraser if your pen has one, both orientations, and keyboard sizing.
-
-Emulator and simulated pen tests do not replace these hands-on checks.
+Emulator tests cannot establish Samsung/Staedtler pressure feel, palm behavior,
+latency or accuracy on natural handwriting. On the Tab S7+, try natural cursive,
+palm resting on paper, quick lettering, long strokes, zero/three-second idle delays,
+Manual mode, offline recognition after download, pending ink while typing elsewhere,
+rotation/reopening, undo/redo, and the pen's eraser if fitted. Check Samsung keyboard
+sizing in both orientations. Windows ink/metadata migration, margin dates and more
+paper/font options remain outside this foundation pass.

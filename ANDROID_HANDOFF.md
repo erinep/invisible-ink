@@ -1,65 +1,76 @@
-# Invisible Ink Android prototype
+# Invisible Ink Android — version 0.3
 
-The installable app is in **release → InvisibleInk-Android-v0.2.0 → InvisibleInk.apk**.
-The Windows app remains separate. Source and local commits are on the `android` branch.
+The installable update is **release / InvisibleInk-Android-v0.3.0 / InvisibleInk.apk**.
+This is the October 20–21 foundation fix-up. Source and commits are local on android;
+the Windows app is unchanged. No GitHub, publishing, export or cloud-sync work.
 
 ## Install on your Tab S7+
 
-1. Copy `InvisibleInk.apk` to the tablet, for example using a USB cable.
-2. Open the file in Samsung My Files and follow Android's installation prompts.
-3. Open Invisible Ink, select a book and write with the Staedtler pen.
-4. Open Settings and download the English handwriting model while online. Once
-   installed, recognition works offline. Pending handwriting is retained without it.
+Copy the APK to the tablet and open it in Samsung My Files. Install it over your
+existing Invisible Ink app. **Do not uninstall first:** the library is private app
+data. The package identity and signing certificate match v0.2. English recognition
+still needs its one-time model download, accessible through the book-title menu's
+Writing settings; afterward it runs offline.
 
-Write is the full writing surface. Mix puts editable text over the handwriting area.
-Read displays editable text. Settings contains idle delay, fade duration and Manual
-mode. Save ink recognizes pending handwriting; Paragraph inserts a deliberate break.
+## What changed
 
-## New in version 0.2
+- One Sections navigator replaces separate navigation/rename/reorder buttons. Tap a
+  section to open it; its options menu renames, reorders or moves it to recoverable
+  trash. Add and restore live there too. The last active section stays protected.
+- New book requires a name and offers a first-section name. A fresh install begins
+  at the library. Existing books and their writing, including untitled books, remain.
+- Tablet modes are Write and Read. Write keeps the small excerpt and pen surface;
+  Read provides the full text for reviewing, selecting an insertion point and fixing
+  words. Mix is removed. The book-title menu contains settings and book renaming.
+- Shared Undo/Redo covers text, paragraphs, strokes, erasing and recognition. Undoing
+  recognition recovers its original ink. Restored ink waits for new handwriting or
+  Save ink instead of immediately recognizing itself again. In-flight results cannot
+  overwrite undo. Paste and paragraph changes remain separate from typing groups.
+- Save scheduling now retains the active write and newest waiting snapshot, avoiding
+  an unlimited queue of whole-library copies during rapid pen input. Save failures
+  remain visible and retryable. Paragraph insertion stays explicit and undoable.
+- Export/import menu clutter is hidden. Existing transfer/data-preservation code is
+  retained; Google Drive and other export/sync work remain deferred.
 
-- Dark mode in the library and Settings, remembered on this tablet.
-- A Write-mode excerpt showing nearby text, your insertion point and paragraph breaks.
-- Rename section and Reorder sections controls; use the manager's up/down arrows.
-- A **+ Paragraph** button at the bottom right, with a paragraph-number confirmation
-  and tactile feedback. Earlier unfinished handwriting stays before the new break;
-  the next handwriting goes after it. Preview ¶ marks are not part of the saved text.
+Dark mode, pressure-sensitive pen input, offline recognition and the Write excerpt
+are preserved. Your submitted entry has not been rewritten or modified.
 
-Install this APK over the first draft to keep your books. The app identity and signing
-key are unchanged, and existing libraries require no format migration.
+## What was verified
 
-## Save and transfer writing
+The v0.3 APK builds. All **42 JVM/Robolectric tests** pass; Android lint reports
+**0 errors, 4 warnings** (three optional test-dependency updates and one paragraph-
+number string heuristic). All **10 native API 33 emulator tests** pass. A separate
+native recognition test also passes with **no active default network**, after model
+download. Emulator screenshots of dark Write, section navigation and light Read
+with actual paragraphs/keyboard in both orientations were inspected.
 
-The status line shows saving, saved, or any save failure. Completed pen strokes are
-saved in the background and automatic fades wait for the save to succeed. A normal
-app pause or rotation preserves the points already received in an unfinished stroke.
-An abrupt process loss during a live stroke can lose samples not yet saved.
+Native checks cover real ML Kit startup/recognition, a recognition-versus-undo race,
+raw ink restoration/redo/recreation, pressure and partial strokes, a 100-save burst,
+named book validation/cancellation, adding/trashing/restoring a section, settings
+access, saved names/text/ink, transfer data safety and visible keyboard geometry.
+JVM tests include failed-save retry, bounded pending snapshots and paste boundaries.
 
-Use **Backup and import** in the library or book menu to save a full library backup.
-It includes pending handwriting, text, dates, settings and trash. Importing it adds
-copies as new books, preserving existing writing. You can also import a Windows
-section's UTF-8 `writing.txt` file as a new book. That brings the text and paragraph
-breaks; Windows date metadata and unfinished Windows ink are not migrated.
+APK signatures match v0.2. Installing the final APK with replacement succeeds;
+Android reports version 0.3.0/code 3. A stopped emulator library's SHA-256 remained
+identical across reinstall. This verifies installation preservation, not physical
+Samsung hardware behavior. No Tab S7+ or Staedtler physical tests were performed.
 
-## What was checked
+## Limits and next hands-on checks
 
-The APK builds successfully. All 33 unit/simulation checks pass, Android lint has no
-errors, and six tests pass on a real Android API 33 emulator. Those cover native
-recognition, model download, saving and reload, Activity recreation, partial stroke
-recovery, backup/import and invalid-file rejection, and keyboard layouts in both
-orientations. Recognition also passed with no active emulator network after model
-download. Tablet screenshots were inspected.
-The version 0.2 checks also cover dark appearance and recreation, the Write excerpt,
-paragraph placement with pending/in-flight ink, rename/reorder persistence and
-preservation of unfinished strokes.
+Undo history lasts for the app session, surviving rotation and section switching;
+it resets after process restart. It is bounded to 60 actions per section with a text
+memory budget. Abrupt process loss during an active pen stroke can lose points not
+yet saved. Eraser taps remove the last pending stroke, not a spatial ink region.
 
-## What still needs your tablet
+Automatic paragraph inference and strike-through deletion are not enabled. The
+current model cannot reliably map a crossed-out word to its source strokes after
+recognition. Use Undo for a recent mistake or select/correct text in Read. A design
+review is in ANDROID_CORRECTION_DESIGN.md. No custom spelling/autocorrect was added.
+The library still loads/saves as one in-memory document; very large library scaling
+is not established. This is an improved local test build, not a claim of flawlessness
+or Windows feature parity. Margin dates and more paper/font controls remain future work.
 
-Write a few natural phrases with your palm resting on the screen. Check pressure,
-latency, recognition accuracy, zero-delay fading and your pen's eraser if present.
-Emulator testing cannot establish these physical qualities.
-
-This is a working prototype, not full Windows feature parity. Undo ink removes the
-last unrecognized stroke; shared text/ink undo-redo, margin date
-annotations and more paper/font options remain follow-up work. An eraser tap uses
-the same last-stroke removal, rather than spatial erasing. This is a locally signed
-debug build, with no GitHub publishing or Play Store release.
+On the tablet, try natural cursive with your palm resting on the screen; check pen
+feel/latency, your eraser if fitted, rapid/zero-delay fading, undo/redo, offline phrases,
+rotation/reopening and Samsung keyboard sizing in both orientations. These checks
+need the real tablet and handwriting.

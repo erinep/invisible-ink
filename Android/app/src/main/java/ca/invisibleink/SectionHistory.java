@@ -11,8 +11,9 @@ public final class SectionHistory {
         Notebook.Section before, after;
         String label;
         long time;
-        Action(Notebook.Section before, Notebook.Section after, String label, long time) {
-            this.before = before.copy(); this.after = after.copy(); this.label = label; this.time = time;
+        boolean mergeable;
+        Action(Notebook.Section before, Notebook.Section after, String label, long time, boolean mergeable) {
+            this.before = before.copy(); this.after = after.copy(); this.label = label; this.time = time; this.mergeable = mergeable;
         }
     }
     private final Deque<Action> undo = new ArrayDeque<>(), redo = new ArrayDeque<>();
@@ -26,12 +27,12 @@ public final class SectionHistory {
     public void record(Notebook.Section before, Notebook.Section after, String label, long now, boolean coalesce) {
         if (sameDocument(before, after)) return;
         Action previous = undo.peekLast();
-        boolean merge = coalesce && redo.isEmpty() && previous != null && previous.label.equals(label)
+        boolean merge = coalesce && redo.isEmpty() && previous != null && previous.mergeable && previous.label.equals(label)
                 && now >= previous.time && now - previous.time <= 750
                 && previous.after.caret == before.caret && sameDocument(previous.after, before);
         redo.clear();
         if (merge) { previous.after = after.copy(); previous.time = now; }
-        else undo.addLast(new Action(before, after, label, now));
+        else undo.addLast(new Action(before, after, label, now, coalesce));
         trim();
     }
     public String undo(Notebook.Section section) {
