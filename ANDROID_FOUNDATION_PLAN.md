@@ -376,3 +376,17 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   and former tabs. No export/sync work; Windows unchanged. Installed successfully on
   physical R52NB0BKGZK with app data retained and opened. Physical pen feel remains
   for user feedback; test instrumentation ran only on emulator-5580.
+
+
+### October 21 — compact bottom controls and attached adjustments
+- Replaced the overflowing text strip with 44dp accessible icon actions, tooltips,
+  and the labeled Write/Read switch. No horizontal scrolling for essential actions.
+- Clock opens Idle/Fade sliders directly above the bar; pen opens width presets
+  and colour swatches in that same tray. Tap again or × to close. Read and page
+  navigation close the tray. Partial ink is sealed before layout changes.
+- Slider values update/save for touch and accessibility input. Existing stroke
+  appearance/recovery and notebook timers remain intact; no export/sync changes.
+- 52 JVM tests and lint/build verified; full isolated emulator suite OK (12 tests),
+  including portrait action bounds with Pages open. Inspected compact-inline-controls.png.
+  Final Save icon refined after screenshot; final build/lint rerun before deployment.
+- Installed successfully on physical R52NB0BKGZK and opened with app data retained. Native instrumentation ran only on emulator-5580; physical pen feel remains for user feedback.

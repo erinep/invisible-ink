@@ -55,7 +55,8 @@ public final class MainActivity extends Activity {
     private android.widget.Switch modeToggle;
     private TextView writeModeLabel, readModeLabel;
     private final List<View> writeControls=new ArrayList<>();
-    private Button idleControl,fadeControl,widthControl,colorControl;
+    private LinearLayout adjustmentTray;
+    private String adjustment="";
     private float penWidth=1;
     private int penColor;
     private static final int[] INK_COLORS={0,0xff446ab3,0xff269b86,0xffc65350,0xffa06eb6};
@@ -113,7 +114,7 @@ public final class MainActivity extends Activity {
         if (ink != null) { ink.finishPartial(); ink.seal(); }
         handler.removeCallbacks(autoRecognize);
         clearDropMarker(null);
-        modeToggle = null; writeControls.clear(); sectionTabs = null; tabScroll = null;
+        modeToggle = null; adjustmentTray=null; adjustment=""; writeControls.clear(); sectionTabs = null; tabScroll = null;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(colors.desk); root.setPadding(dp(12), dp(8), dp(12), dp(8));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -249,25 +250,21 @@ public final class MainActivity extends Activity {
         writeModeLabel.setOnClickListener(v -> modeToggle.setChecked(false));
         readModeLabel.setOnClickListener(v -> modeToggle.setChecked(true));
         modeControl.addView(writeModeLabel);modeControl.addView(modeToggle);modeControl.addView(readModeLabel);controls.addView(modeControl);
-        Button saveInk=button("Save ink", () -> recognize(true)); controls.addView(saveInk);writeControls.add(saveInk);
-        controls.addView(button("Undo", () -> undo(false)));
-        controls.addView(button("Redo", () -> undo(true)));
-        Button paragraph=button("+ Paragraph",this::newParagraph);paragraph.setContentDescription("Start a new paragraph");
-        controls.addView(paragraph);writeControls.add(paragraph);
-        idleControl=button("",() -> timingControl(true));fadeControl=button("",() -> timingControl(false));
-        widthControl=button("",this::choosePenWidth);colorControl=button("",this::chooseInkColor);
-        for(Button item:new Button[]{idleControl,fadeControl,widthControl,colorControl}) { controls.addView(item);writeControls.add(item); }
-        controls.setPadding(dp(6),0,dp(6),0);
+        controls.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        addTool(controls,"Save ink","save",() -> recognize(true),true);
+        addTool(controls,"Undo","undo",() -> undo(false),false);
+        addTool(controls,"Redo","redo",() -> undo(true),false);
+        addTool(controls,"+ Paragraph","paragraph",this::newParagraph,true);
+        addTool(controls,"Timing","time",() -> showAdjustment("Timing"),true);
+        addTool(controls,"Pen options","pen",() -> showAdjustment("Pen"),true);
+        controls.setPadding(dp(4),0,dp(4),0);
         android.graphics.drawable.GradientDrawable bar=new android.graphics.drawable.GradientDrawable();
         bar.setColor(colors.button);bar.setCornerRadius(dp(18));controls.setBackground(bar);
-        for(int i=0;i<controls.getChildCount();i++)if(controls.getChildAt(i) instanceof Button) {
-            Button item=(Button)controls.getChildAt(i);item.setTextSize(15);item.setTypeface(Typeface.DEFAULT);
-            item.setMinWidth(dp(52));item.setMinimumWidth(dp(52));item.setPadding(dp(10),dp(4),dp(10),dp(4));
-            item.setStateListAnimator(null);item.setElevation(0);
-        }
-        scrollRow(root,controls);
+        adjustmentTray=new LinearLayout(this);adjustmentTray.setOrientation(LinearLayout.VERTICAL);
+        adjustmentTray.setPadding(dp(12),dp(4),dp(12),dp(4));adjustmentTray.setBackgroundColor(colors.button);
+        adjustmentTray.setVisibility(View.GONE);root.addView(adjustmentTray,new LinearLayout.LayoutParams(-1,-2));
+        root.addView(controls,new LinearLayout.LayoutParams(-1,dp(52)));
         status=label("",12);status.setPadding(dp(8),dp(4),dp(8),0);root.addView(status);
-        updateWriteControls();
         applyMode(); refresh();
     }
     private void applyMode() {
@@ -278,6 +275,7 @@ public final class MainActivity extends Activity {
             readModeLabel.setTypeface(Typeface.DEFAULT,mode.equals("Read")?Typeface.BOLD:Typeface.NORMAL);
         }
         for(View control:writeControls)control.setVisibility(mode.equals("Write")?View.VISIBLE:View.GONE);
+        if(mode.equals("Read"))closeAdjustment();
         ink.finishPartial(); ink.seal();
         editor.setVisibility(mode.equals("Write") ? View.GONE : View.VISIBLE);
         updateChrome();
@@ -292,36 +290,66 @@ public final class MainActivity extends Activity {
         renderStyles();
         writingArea.requestLayout();
     }
-    private void updateWriteControls() {
-        if(idleControl==null || book==null)return;
-        idleControl.setText(String.format(Locale.CANADA,"Idle %.1fs",book.idleMillis/1000.0));
-        fadeControl.setText(String.format(Locale.CANADA,"Fade %.1fs",book.fadeMillis/1000.0));
-        widthControl.setText("Pen "+(penWidth<.8f?"Thin":penWidth>1.3f?"Thick":"Medium"));
-        String name="Auto";for(int i=0;i<INK_COLORS.length;i++)if(INK_COLORS[i]==penColor)name=INK_NAMES[i];
-        colorControl.setText("Ink "+name);
+    private void addTool(LinearLayout row,String name,String icon,Runnable action,boolean writeOnly) {
+        Button control=button("",action);control.setContentDescription(name);control.setTooltipText(name.equals("+ Paragraph")?"New paragraph":name);
+        control.setMinWidth(0);control.setMinimumWidth(0);control.setPadding(dp(10),dp(12),dp(10),dp(12));
+        control.setBackgroundColor(Color.TRANSPARENT);control.setStateListAnimator(null);control.setElevation(0);
+        android.graphics.drawable.Drawable drawable=getDrawable(getResources().getIdentifier("ic_"+icon,"drawable",getPackageName())).mutate();
+        drawable.setTint(colors.text);drawable.setBounds(0,0,dp(24),dp(24));control.setCompoundDrawables(drawable,null,null,null);
+        row.addView(control,new LinearLayout.LayoutParams(dp(44),dp(48)));if(writeOnly)writeControls.add(control);
     }
-    private void timingControl(boolean idle) {
-        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(20),dp(8),dp(20),dp(8));
-        slider(form,idle?"Idle delay":"Fade duration",idle?book.idleMillis:book.fadeMillis,value -> {
-            ink.finishPartial();ink.seal();if(idle)book.idleMillis=value;else book.fadeMillis=value;
-            ink.timing(book.idleMillis,book.fadeMillis,book.manual);updateWriteControls();app.save();
+    private void closeAdjustment() {
+        adjustment="";if(adjustmentTray!=null)adjustmentTray.setVisibility(View.GONE);
+    }
+    private void showAdjustment(String kind) {
+        ink.finishPartial();ink.seal();
+        if(adjustment.equals(kind)){closeAdjustment();return;}
+        adjustment=kind;adjustmentTray.removeAllViews();adjustmentTray.setVisibility(View.VISIBLE);
+        LinearLayout title=row();TextView heading=label(kind.equals("Timing")?"Ink timing":"Pen",16);
+        title.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        Button close=tabControl("×",this::closeAdjustment);close.setContentDescription("Close writing controls");
+        title.addView(close,new LinearLayout.LayoutParams(dp(44),dp(40)));adjustmentTray.addView(title);
+        if(kind.equals("Timing")) {
+            inlineTimer("Idle delay",true);inlineTimer("Fade duration",false);
+        } else {
+            LinearLayout widths=row();String[] names={"Thin","Medium","Thick"};float[] values={.55f,1,1.65f};
+            for(int i=0;i<names.length;i++) {
+                final float value=values[i];Button choice=button(names[i],() -> {
+                    ink.appearance(value,penColor);penWidth=value;getSharedPreferences("pen",0).edit().putFloat("width",value).apply();
+                    adjustment="";showAdjustment("Pen");
+                });choice.setSelected(Math.abs(penWidth-value)<.01f);widths.addView(choice,new LinearLayout.LayoutParams(0,dp(44),1));
+            }
+            adjustmentTray.addView(widths);
+            LinearLayout swatches=row();
+            for(int i=0;i<INK_COLORS.length;i++) {
+                final int value=INK_COLORS[i];Button choice=button("●",() -> {
+                    ink.appearance(penWidth,value);penColor=value;getSharedPreferences("pen",0).edit().putInt("color",value).apply();
+                    adjustment="";showAdjustment("Pen");
+                });choice.setTextSize(24);choice.setTextColor(value==0?colors.text:value);
+                choice.setContentDescription(INK_NAMES[i]);choice.setTooltipText(INK_NAMES[i]);choice.setSelected(penColor==value);
+                choice.setMinWidth(0);choice.setMinimumWidth(0);swatches.addView(choice,new LinearLayout.LayoutParams(0,dp(44),1));
+            }
+            adjustmentTray.addView(swatches);
+        }
+    }
+    private void inlineTimer(String name,boolean idle) {
+        LinearLayout line=row();TextView value=label("",14);value.setMinWidth(dp(132));line.addView(value);
+        SeekBar slider=new SeekBar(this);slider.setContentDescription(name);slider.setMax(50);
+        slider.setProgress((int)((idle?book.idleMillis:book.fadeMillis)/100));
+        value.setText(String.format(Locale.CANADA,"%s  %.1fs",name,slider.getProgress()/10.0));
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar bar,int progress,boolean user){
+                value.setText(String.format(Locale.CANADA,"%s  %.1fs",name,progress/10.0));
+                if(user){if(idle)book.idleMillis=progress*100L;else book.fadeMillis=progress*100L;
+                    ink.timing(book.idleMillis,book.fadeMillis,book.manual);app.save();}
+            }
+            public void onStartTrackingTouch(SeekBar bar){}
+            public void onStopTrackingTouch(SeekBar bar){
+                if(idle)book.idleMillis=bar.getProgress()*100L;else book.fadeMillis=bar.getProgress()*100L;
+                ink.timing(book.idleMillis,book.fadeMillis,book.manual);app.save();
+            }
         });
-        new AlertDialog.Builder(this).setTitle(idle?"Idle delay":"Fade duration").setView(form).setPositiveButton("Done",null).show();
-    }
-    private void choosePenWidth() {
-        String[] names={"Thin","Medium","Thick"};float[] widths={.55f,1,1.65f};
-        int selected=penWidth<.8f?0:penWidth>1.3f?2:1;
-        new AlertDialog.Builder(this).setTitle("Pen width").setSingleChoiceItems(names,selected,(dialog,which) -> {
-            ink.appearance(widths[which],penColor);penWidth=widths[which];
-            getSharedPreferences("pen",0).edit().putFloat("width",penWidth).apply();updateWriteControls();dialog.dismiss();
-        }).setNegativeButton("Cancel",null).show();
-    }
-    private void chooseInkColor() {
-        int selected=0;for(int i=0;i<INK_COLORS.length;i++)if(INK_COLORS[i]==penColor)selected=i;
-        new AlertDialog.Builder(this).setTitle("Ink colour").setSingleChoiceItems(INK_NAMES,selected,(dialog,which) -> {
-            ink.appearance(penWidth,INK_COLORS[which]);penColor=INK_COLORS[which];
-            getSharedPreferences("pen",0).edit().putInt("color",penColor).apply();updateWriteControls();dialog.dismiss();
-        }).setNegativeButton("Cancel",null).show();
+        line.addView(slider,new LinearLayout.LayoutParams(0,dp(44),1));adjustmentTray.addView(line);
     }
     private static final class InkStyleSpan extends android.text.style.StyleSpan { InkStyleSpan(int style){super(style);} }
     private static final class InkUnderlineSpan extends android.text.style.UnderlineSpan { }
@@ -368,7 +396,6 @@ public final class MainActivity extends Activity {
             DateFormat format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT);
             dateText = format.format(new Date(first.started)) + " – " + format.format(new Date(last.ended));
         }
-        updateWriteControls();
         dates.setText(dateText); ink.syncPending(); renderStyles();  updateExcerpt();
     }
     private void updateExcerpt() {
@@ -471,7 +498,7 @@ public final class MainActivity extends Activity {
     }
     private void switchSection(Notebook.Section next) {
         if (next == section) return;
-        saveNow(); handler.removeCallbacks(autoRecognize);
+        closeAdjustment();saveNow(); handler.removeCallbacks(autoRecognize);
         section = next; book.selectedSection = next.id;
         updating = true; editor.setText(next.text); editor.setSelection(Math.min(next.caret,next.text.length())); updating = false;
         ink.bind(next,inkListener); ink.timing(book.idleMillis,book.fadeMillis,book.manual);

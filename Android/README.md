@@ -70,9 +70,9 @@ No custom spellchecker, automatic rewriting or cloud service has been added.
 
 The requested writing bar controls the pen, not word-processor formatting. It sits
 at the bottom in Write mode: Save ink, Undo/Redo, + Paragraph, Idle/Fade timing,
-Pen width and Ink colour. Timing buttons open a direct slider and display current
-seconds. Pen offers Thin/Medium/Thick; Ink offers Auto/Blue/Teal/Red/Purple.
-The bar scrolls horizontally on narrower layouts. Read keeps the labeled mode
+Pen width and Ink colour. The clock opens an attached panel with Idle/Fade sliders and current
+seconds. Pen offers Thin/Medium/Thick and Auto/Blue/Teal/Red/Purple swatches.
+Icon actions stay visible without horizontal scrolling. Read keeps the labeled mode
 switch and Undo/Redo, without pen-only controls or the former formatting toolbar.
 
 Width/colour preferences are remembered on this device and apply to new strokes.
@@ -117,3 +117,5 @@ Manual mode, offline recognition after download, pending ink while typing elsewh
 rotation/reopening, undo/redo, and the pen's eraser if fitted. Check Samsung keyboard
 sizing in both orientations. Windows ink/metadata migration, margin dates and more
 paper/font options remain outside this foundation pass.
+
+The bottom bar now uses accessible icon buttons (long press for labels). The clock opens Idle/Fade sliders directly above the bar; the pen opens width presets and colour swatches in the same attached panel. Tap the icon again or × to close. Essential actions stay visible without horizontal scrolling, including in portrait with Pages open.

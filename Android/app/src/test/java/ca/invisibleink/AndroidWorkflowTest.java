@@ -4,6 +4,7 @@ import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Looper;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -37,6 +38,21 @@ public class AndroidWorkflowTest {
         @Override public void onCreate() { library = new Notebook(); library.selected(); recognitionStatus = "Test model unavailable"; }
         @Override public void save() { saves++; changed(); }
     }
+    @Test @Config(qualifiers="w800dp-h1280dp-port") public void compactControlsAndInlineTimersFitPortrait() {
+        try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup().visible()) {
+            MainActivity activity=controller.get();View decor=activity.getWindow().getDecorView();
+            button(decor,app().library.selected().title).performClick();
+            decor.measure(View.MeasureSpec.makeMeasureSpec(800,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1280,View.MeasureSpec.EXACTLY));decor.layout(0,0,800,1280);
+            Button pen=button(decor,"Pen options");Button save=button(decor,"Save ink");
+            assertNotNull(pen);assertEquals(44,pen.getWidth());assertTrue(pen.getRight()<=((View)pen.getParent()).getWidth());
+            assertEquals("",save.getText().toString());button(decor,"Timing").performClick();
+            android.widget.SeekBar timer=find(decor,android.widget.SeekBar.class);assertNotNull(timer);assertTrue(timer.isShown());
+            timer.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(),
+                progress(17));assertEquals(1700,app().library.selected().idleMillis);
+            mode(decor,"Read");assertFalse(timer.isShown());assertEquals(View.GONE,pen.getVisibility());
+        }
+    }
+    private Bundle progress(float value) { Bundle bundle=new Bundle();bundle.putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,value);return bundle; }
     private TestApp app() { return (TestApp) RuntimeEnvironment.getApplication(); }
     private <T extends View> T find(View view, Class<T> type) {
         if (type.isInstance(view)) return type.cast(view);
@@ -53,7 +69,7 @@ public class AndroidWorkflowTest {
         assertNotNull(toggle); if(toggle.isChecked()!=value.equals("Read"))toggle.performClick();
     }
     private Button button(View view, String text) {
-        if (view instanceof Button && ((Button)view).getText().toString().equals(text)) return (Button)view;
+        if (view instanceof Button && (((Button)view).getText().toString().equals(text) || text.equals(view.getContentDescription()))) return (Button)view;
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup)view;
             for (int i = 0; i < group.getChildCount(); i++) {

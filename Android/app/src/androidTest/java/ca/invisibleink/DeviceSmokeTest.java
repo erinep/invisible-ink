@@ -63,7 +63,7 @@ public class DeviceSmokeTest {
         if(control.isChecked()!=value.equals("Read"))control.performClick();
     }
     private Button button(View view, String text) {
-        if (view instanceof Button && ((Button)view).getText().toString().equals(text)) return (Button)view;
+        if (view instanceof Button && (((Button)view).getText().toString().equals(text) || text.equals(view.getContentDescription()))) return (Button)view;
         if (view instanceof ViewGroup) for (int i = 0; i < ((ViewGroup)view).getChildCount(); i++) {
             Button found = button(((ViewGroup)view).getChildAt(i), text); if (found != null) return found;
         }
@@ -250,9 +250,9 @@ public class DeviceSmokeTest {
         });
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),name).performClick());
-            click("Pen Medium");click("Thick");click("Ink Auto");click("Blue");
-            click("Idle 3.0s");assertNotNull(node("Idle delay"));click("Done");
-            click("Fade 0.3s");assertNotNull(node("Fade duration"));click("Done");
+            click("Pen options");click("Thick");click("Blue");click("Close writing controls");
+            click("Timing");assertNotNull(node("Idle delay"));
+            assertNotNull(node("Fade duration"));click("Close writing controls");
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
                 View root=activity.getWindow().getDecorView();assertNull(button(root,"B"));
@@ -261,14 +261,24 @@ public class DeviceSmokeTest {
                 assertEquals(1.65f,drawn.width,.001f);assertEquals(0xff446ab3,drawn.color);
                 button(root,"Undo").performClick();assertTrue(section[0].pending.isEmpty());button(root,"Redo").performClick();
                 button(root,"+ Paragraph").performClick();button(root,"Undo").performClick();
-                mode(root,"Read");assertEquals(View.GONE,button(root,"Pen Thick").getVisibility());
+                mode(root,"Read");assertEquals(View.GONE,button(root,"Pen options").getVisibility());
                 assertTrue(editor(root).getText().getSpans(0,4,android.text.style.StyleSpan.class).length>0);
                 mode(root,"Write");
             });
             scenario.recreate();
             scenario.onActivity(activity -> {
-                View root=activity.getWindow().getDecorView();assertNotNull(button(root,"Pen Thick"));assertNotNull(button(root,"Ink Blue"));
+                View root=activity.getWindow().getDecorView();assertNotNull(button(root,"Pen options"));assertEquals(0xff446ab3,app().getSharedPreferences("pen",0).getInt("color",0));
                 assertEquals(1.65f,section[0].pending.get(0).strokes.get(0).width,.001f);
+            });
+            scenario.onActivity(activity -> activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(700);
+            click("Timing");
+            scenario.onActivity(activity -> {
+                View root=activity.getWindow().getDecorView();android.graphics.Rect bounds=new android.graphics.Rect();
+                for(String action:new String[]{"Save ink","Undo","Redo","+ Paragraph","Timing","Pen options"}) {
+                    Button control=button(root,action);assertTrue(control.getGlobalVisibleRect(bounds));
+                    assertEquals(control.getWidth(),bounds.width());
+                }
             });
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(300);
             Bitmap preview=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
