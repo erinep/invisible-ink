@@ -189,6 +189,16 @@ public class DeviceSmokeTest {
                 event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_MOVE,x,from.centerY(),0);
                 event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle(); SystemClock.sleep(30);
             }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scenario.onActivity(activity -> {
+                assertNotNull("Insertion marker missing",button(activity.getWindow().getDecorView(),"Third").getForeground());
+                assertSame("Hover must not reorder",first[0],book[0].sections.get(0));
+            });
+            Bitmap hover=automation.takeScreenshot();
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"tab-insertion-marker.png"))) {
+                assertTrue(hover.compress(Bitmap.CompressFormat.PNG,100,stream));
+            }
+            hover.recycle();
             event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,to.right-6,from.centerY(),0);
             event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle();
             await(() -> book[0].sections.get(2)==first[0],5000);
@@ -196,6 +206,7 @@ public class DeviceSmokeTest {
             scenario.onActivity(activity -> {
                 View root=activity.getWindow().getDecorView();
                 assertTrue("Tabs did not visually reorder",button(root,"First").getLeft()>button(root,"Third").getLeft());
+                assertNull("Marker stayed after drop",button(root,"Third").getForeground());
             });
             assertNotNull(node("Section: First"));
             main(() -> { assertEquals(first[0].id,book[0].selectedSection); assertEquals("Keep my writing",first[0].text); assertEquals(1,first[0].pending.size()); });

@@ -455,6 +455,7 @@ public final class MainActivity extends Activity {
                     return super.performAccessibilityAction(host, action, args);
                 }
             });
+            TabDropMarker marker = new TabDropMarker();
             tab.setOnDragListener((v, event) -> {
                 Object source = event.getLocalState();
                 if (!(source instanceof String) || book.sections.stream().noneMatch(s -> !s.trashed && s.id.equals(source))) return false;
@@ -462,15 +463,16 @@ public final class MainActivity extends Activity {
                     case android.view.DragEvent.ACTION_DRAG_STARTED: return true;
                     case android.view.DragEvent.ACTION_DRAG_ENTERED:
                     case android.view.DragEvent.ACTION_DRAG_LOCATION:
-                        tab.setAlpha(.6f);
+                        marker.after = event.getX() >= tab.getWidth()/2f;
+                        tab.setForeground(marker); marker.invalidateSelf();
                         float x = tab.getLeft() - tabScroll.getScrollX() + event.getX();
                         if (x < dp(48)) tabScroll.smoothScrollBy(-dp(24), 0);
                         else if (x > tabScroll.getWidth() - dp(48)) tabScroll.smoothScrollBy(dp(24), 0);
                         return true;
                     case android.view.DragEvent.ACTION_DRAG_EXITED:
-                    case android.view.DragEvent.ACTION_DRAG_ENDED: tab.setAlpha(1); return true;
+                    case android.view.DragEvent.ACTION_DRAG_ENDED: tab.setForeground(null); return true;
                     case android.view.DragEvent.ACTION_DROP:
-                        tab.setAlpha(1);
+                        tab.setForeground(null);
                         if (book.dropSection((String)source, item.id, event.getX() >= tab.getWidth()/2f)) {
                             app.save(); sectionTabs.post(() -> { if (!isDestroyed() && sectionTabs != null) fillSectionTabs(false); });
                             tab.announceForAccessibility("Section moved");
@@ -484,6 +486,20 @@ public final class MainActivity extends Activity {
                 if (tabScroll != null && tab.getParent() == sectionTabs) tabScroll.smoothScrollTo(Math.max(0, tab.getLeft()-dp(24)),0);
             });
         }
+    }
+    /** Foreground feedback changes no tab geometry while the pointer moves. */
+    private final class TabDropMarker extends android.graphics.drawable.Drawable {
+        boolean after;
+        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        TabDropMarker() { paint.setColor(colors.selected); }
+        @Override public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect bounds = getBounds();
+            float width = dp(3), x = after ? bounds.right-width : bounds.left;
+            canvas.drawRoundRect(x,bounds.top+dp(4),x+width,bounds.bottom-dp(4),dp(1.5f),dp(1.5f),paint);
+        }
+        @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
+        @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
     private void manageSections() {
         saveNow();

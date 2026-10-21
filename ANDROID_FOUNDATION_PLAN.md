@@ -283,3 +283,13 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
 - Quick-tab update subsequently installed successfully on R52NB0BKGZK after USB
   debugging reconnected. ADB replacement install returned Success and MainActivity
   opened. This resolves the pending tablet installation recorded above.
+
+### Direct USB follow-up — tab insertion line
+
+- Added a slim accent insertion line on the hovered tab's left/right edge, using
+  the same midpoint rule as the eventual drop. Foreground feedback changes no tab
+  geometry and clears on exit, cancellation/end and drop. Removed hover dimming.
+- Build/lint and 44 JVM/Robolectric tests pass. Focused native drag test passes:
+  marker present while hovering, no early reorder, cleared after drop, visual/saved
+  order and pending ink preserved. Inspected tab-insertion-marker.png during drag.
+- Installed successfully on R52NB0BKGZK with data retained and opened the app.
