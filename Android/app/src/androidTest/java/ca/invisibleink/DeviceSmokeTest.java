@@ -260,6 +260,40 @@ public class DeviceSmokeTest {
             assertEquals(count[0] * 2, app().library.books.size());
         });
     }
+    @Test public void recognitionUndoRedoAndInFlightUndoUseNativeEngine() throws Exception {
+        main(() -> app().downloadModel()); await(() -> app().ready,180000);
+        Notebook.Section[] destination={null};
+        main(() -> {
+            Notebook.Book book=new Notebook.Book(); book.title="Undo runtime check"; book.manual=true;
+            Notebook.Section section=book.selected(); destination[0]=section;
+            app().library.books.add(book); app().library.selectedBook=book.id;
+            Notebook.Group group=new Notebook.Group(); group.started=1000; group.ended=1200;
+            group.strokes.addAll(Arrays.asList(stroke(20,20,20,80),stroke(20,50,50,50),stroke(50,20,50,80),
+                    stroke(80,20,100,20),stroke(90,20,90,80),stroke(80,80,100,80)));
+            Notebook.Section before=section.copy(); section.pending.add(group);
+            app().record(before,section,"Handwriting",false); app().save(); app().recognize(section,null);
+            // Main-thread callbacks cannot run until this undo has advanced the generation.
+            app().undo(section,false);
+        });
+        await(() -> !app().recognizing,30000);
+        main(() -> { assertEquals("",destination[0].text); assertTrue(destination[0].pending.isEmpty());
+            app().undo(destination[0],true); app().resumeRecognition(destination[0]); app().recognize(destination[0],null); });
+        await(() -> !app().recognizing,30000);
+        final String[] recognized={null};
+        main(() -> { recognized[0]=destination[0].text; assertFalse(recognized[0].trim().isEmpty()); });
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> { View root=activity.getWindow().getDecorView();
+                button(root,"Undo runtime check").performClick(); button(root,"Undo").performClick();
+                assertEquals("",destination[0].text); assertEquals(1,destination[0].pending.size());
+                assertTrue(app().recognitionPaused(destination[0])); });
+            scenario.recreate();
+            scenario.onActivity(activity -> { View root=activity.getWindow().getDecorView();
+                assertEquals(1,destination[0].pending.size()); button(root,"Redo").performClick();
+                assertEquals(recognized[0],destination[0].text); assertTrue(destination[0].pending.isEmpty()); });
+        }
+        await(() -> !app().unsaved(),10000); assertNull(app().saveError);
+        assertEquals(recognized[0],new NotebookStore(app().getFilesDir()).read().selected().selected().text);
+    }
     @Test public void downloadedEnglishModelRecognizesInkAndCommitsText() throws Exception {
         main(() -> app().downloadModel());
         await(() -> app().ready, 180000);

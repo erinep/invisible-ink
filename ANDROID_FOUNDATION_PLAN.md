@@ -18,7 +18,7 @@ suggest rather than rewrite. Export/Drive sync are explicitly deferred.
 
 ## Prioritized milestones
 
-- [ ] 1. Shared section undo/redo for typing, paragraphs, strokes, erasing and recognition.
+- [x] 1. Shared section undo/redo for typing, paragraphs, strokes, erasing and recognition.
   Keep history through Activity recreation and section changes in the app session.
   Undo of recognition restores raw ink and its destinations. Do not immediately
   recognize restored ink again. Prevent an in-flight result from undoing the user's undo.
@@ -105,3 +105,27 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   pending native undo/redo + recognition-race checks. Next: those native checks,
   then coherent navigation/creation and Write/Read simplification (milestones 2–3).
   Preserve existing transfer code/tests while hiding transfer UI; no export feature work.
+
+### 01:49 Toronto checkpoint — October 21
+
+- Completed native recovery validation for milestone 1. New API 33 test uses the
+  actual ML Kit engine, starts recognition and undoes the captured ink before its
+  callback can run, verifies the stale result is discarded, then redoes/re-recognizes.
+  It exercises Undo/Redo controls, recreation with restored ink, recognition pause,
+  and saved text reload. Existing pressure, partial-stroke recovery, actual recognition,
+  dark excerpt/paragraph, transfer preservation and keyboard/rotation checks also pass.
+- Build-Android.ps1 -Verify: build, 38 JVM/Robolectric tests and lint pass. Native
+  instrumentation reports OK (7 tests), not inferred from its exit code alone.
+  Inspected foundation-dark-write.png from the native run: excerpt, ink, Undo/Redo
+  and paragraph control visible. It also confirms the crowded navigation still needs
+  milestone 2; no claim of completed UI simplification. No physical Samsung testing.
+- Added ANDROID_CORRECTION_DESIGN.md: explains why idle/spacing paragraph inference
+  and geometry-only strike-through deletion are unsafe with the current model.
+  Keeps explicit, undoable paragraph insertion and user-selected Read correction;
+  proposes confirmed suggestions only after real samples/alignment work. No silent
+  restructuring, stroke deletion, custom spellchecker or export work introduced.
+- NEXT: milestone 2 coherent section navigator + named book/first-section creation,
+  empty first-run library without deleting existing untitled books. Then remove Mix
+  and update actual keyboard visibility tests for Read (preserve geometry assertions).
+  Update existing dialog tests for the deliberately changed navigation, not to conceal
+  failures. Run native UI creation/undo tests and screenshots before final packaging.
