@@ -125,11 +125,8 @@ public final class MainActivity extends Activity {
         for (Notebook.Book item : app.library.books)
             books.addView(button(item.title, () -> { app.library.selectedBook = item.id; app.save(); showBook(); }));
         scroll.addView(books); root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        root.addView(button("+ New book", () -> prompt("New book", "", value -> {
-            Notebook.Book added = new Notebook.Book(); added.title = value; added.selected();
-            app.library.books.add(added); app.library.selectedBook = added.id; app.save(); showBook();
-        })));
-        root.addView(button("Backup and import", this::transferMenu));
+        if (app.library.books.isEmpty()) books.addView(label("Create a book to start writing.", 20));
+        root.addView(button("+ New book", this::newBook));
         root.addView(button(InkPalette.dark(this) ? "Light mode" : "Dark mode", this::toggleDark));
         status = label("", 14); root.addView(status); refresh();
     }
@@ -137,14 +134,11 @@ public final class MainActivity extends Activity {
         base(); libraryScreen = false; book = app.library.selected(); section = book.selected();
         LinearLayout navigation = row();
         navigation.addView(button("‹ Library", () -> { saveNow(); showLibrary(); }));
-        navigation.addView(button(book.title + " ▾", this::bookMenu));
-        navigation.addView(button("Sections ▾", this::chooseSection));
-        navigation.addView(button("Rename section", () -> renameSection(section, null)));
-        navigation.addView(button("Reorder sections", this::manageSections));
-        navigation.addView(button("+ Section", () -> {
-            saveNow(); Notebook.Section added = new Notebook.Section(); book.sections.add(added);
-            book.selectedSection = added.id; app.save(); showBook();
-        }));
+        Button bookActions = button(book.title + " ▾", this::bookMenu);
+        bookActions.setMaxWidth(dp(240)); bookActions.setMaxLines(1);
+        bookActions.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        navigation.addView(bookActions);
+        navigation.addView(button("Sections ▾", this::manageSections));
         scrollRow(root, navigation);
         heading = label("", 20); root.addView(heading);
         excerpt = label("", 16); excerpt.setPadding(dp(12), dp(8), dp(12), dp(8));
@@ -218,7 +212,6 @@ public final class MainActivity extends Activity {
         controls.addView(button("Save ink", () -> recognize(true)));
         controls.addView(button("Undo", () -> undo(false)));
         controls.addView(button("Redo", () -> undo(true)));
-        controls.addView(button("Settings", this::settings));
         scrollRow(root, controls);
         status = label("", 13); status.setPadding(dp(6), dp(4), dp(6), 0);
         LinearLayout footer = row(); footer.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
@@ -253,7 +246,6 @@ public final class MainActivity extends Activity {
         String pending = section != null && !libraryScreen ? getResources().getQuantityString(
                 R.plurals.pending_status, section.pending.size(), section.pending.size()) : "";
         status.setText(getString(R.string.desk_status, saving, app.recognitionStatus, pending));
-        if (!app.transferStatus.isEmpty()) status.append("\n" + app.transferStatus);
         if (libraryScreen || editor == null) return;
         heading.setText(section.title.isEmpty() ? "Untitled section" : section.title);
         if (!editor.getText().toString().equals(section.text)) {
@@ -342,12 +334,37 @@ public final class MainActivity extends Activity {
             target.title = value; app.save(); refresh(); if (after != null) after.run();
         }, true);
     }
+    private void newBook() {
+        LinearLayout form = new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(24), dp(8), dp(24), dp(8));
+        EditText title = new EditText(this); title.setSingleLine(true); title.setHint("Book name");
+        title.setContentDescription("Book name"); form.addView(title);
+        EditText first = new EditText(this); first.setSingleLine(true); first.setHint("First section name (optional)");
+        first.setContentDescription("First section name (optional)"); form.addView(first);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("New book").setView(form)
+                .setNegativeButton("Cancel", null).setPositiveButton("Create book", null).create();
+        dialog.setOnShowListener(unused -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String name = title.getText().toString().trim();
+            if (name.isEmpty()) { title.setError("Give your book a name"); title.requestFocus(); return; }
+            Notebook.Book added = new Notebook.Book(); added.title = name;
+            Notebook.Section opening = added.selected(); opening.title = first.getText().toString().trim();
+            if (opening.title.isEmpty()) opening.title = "First section";
+            app.library.books.add(added); app.library.selectedBook = added.id;
+            dialog.dismiss(); mode = "Write"; app.save(); showBook();
+        }));
+        dialog.show();
+    }
     private void manageSections() {
         saveNow();
         ScrollView scroll = new ScrollView(this);
         LinearLayout list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); scroll.addView(list);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Manage sections").setView(scroll)
-                .setPositiveButton("Done", null).create();
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Sections · " + book.title).setView(scroll)
+                .setPositiveButton("Done", null)
+                .setNeutralButton("+ Section", (d, which) -> prompt("New section", "", name -> {
+                    Notebook.Section added = new Notebook.Section(); added.title = name; book.sections.add(added);
+                    book.selectedSection = added.id; app.save(); showBook();
+                }))
+                .setNegativeButton("Restore", (d, which) -> restoreSection()).create();
         fillSections(list, dialog); dialog.show();
     }
     private void fillSections(LinearLayout list, AlertDialog dialog) {
@@ -355,46 +372,46 @@ public final class MainActivity extends Activity {
         List<Notebook.Section> active = new ArrayList<>();
         for (Notebook.Section item : book.sections) if (!item.trashed) active.add(item);
         for (int i = 0; i < active.size(); i++) {
-            Notebook.Section item = active.get(i); LinearLayout line = row();
+            Notebook.Section item = active.get(i); LinearLayout line = row(); final int position = i;
             Button open = button((i + 1) + ". " + (item.title.isEmpty() ? "Untitled section" : item.title), () -> {
                 book.selectedSection = item.id; app.save(); dialog.dismiss(); showBook();
             });
+            open.setSelected(item.id.equals(book.selectedSection));
             open.setMaxLines(2); open.setEllipsize(android.text.TextUtils.TruncateAt.END);
             line.addView(open, new LinearLayout.LayoutParams(0, -2, 1));
-            line.addView(button("Rename", () -> renameSection(item, () -> fillSections(list, dialog))));
-            Button up = button("↑", () -> { book.moveSection(item.id, -1); app.save(); fillSections(list, dialog); });
-            Button down = button("↓", () -> { book.moveSection(item.id, 1); app.save(); fillSections(list, dialog); });
-            up.setContentDescription("Move section earlier"); down.setContentDescription("Move section later");
-            up.setEnabled(i > 0); down.setEnabled(i < active.size() - 1);
-            line.addView(up); line.addView(down); list.addView(line);
+            Button more = button("⋮", () -> {
+                List<String> actions = new ArrayList<>(); actions.add("Rename");
+                if (position > 0) actions.add("Move earlier");
+                if (position < active.size() - 1) actions.add("Move later");
+                if (active.size() > 1) actions.add("Move to trash");
+                new AlertDialog.Builder(this).setTitle(item.title.isEmpty() ? "Untitled section" : item.title)
+                        .setItems(actions.toArray(new String[0]), (d, which) -> {
+                            String action = actions.get(which);
+                            if (action.equals("Rename")) renameSection(item, () -> fillSections(list, dialog));
+                            else if (action.equals("Move to trash")) {
+                                new AlertDialog.Builder(this).setTitle("Move section to trash?")
+                                        .setMessage("Your writing is kept and can be restored from Sections.")
+                                        .setNegativeButton("Cancel", null).setPositiveButton("Move to trash", (confirm, choice) -> {
+                                            item.trashed = true;
+                                            if (item.id.equals(book.selectedSection)) { book.selectedSection = ""; book.selected(); }
+                                            app.save(); dialog.dismiss(); showBook();
+                                        }).show();
+                            } else {
+                                book.moveSection(item.id, action.equals("Move earlier") ? -1 : 1);
+                                app.save(); fillSections(list, dialog);
+                            }
+                        }).show();
+            });
+            more.setContentDescription("Options for " + (item.title.isEmpty() ? "Untitled section" : item.title));
+            line.addView(more); list.addView(line);
         }
-    }
-    private void chooseSection() {
-        List<Notebook.Section> active = new ArrayList<>(); List<String> names = new ArrayList<>();
-        for (Notebook.Section s : book.sections) if (!s.trashed) {
-            active.add(s); names.add(active.size() + ". " + (s.title.isEmpty() ? "Untitled section" : s.title));
-        }
-        new AlertDialog.Builder(this).setTitle("Sections").setItems(names.toArray(new String[0]), (d, i) -> {
-            saveNow(); book.selectedSection = active.get(i).id; app.save(); showBook();
-        }).setNeutralButton("Rename / reorder", (d, which) -> manageSections()).setNegativeButton("Cancel", null).show();
+        list.addView(label("Tap a section to open it. Use ⋮ to rename, move or trash it. Keep at least one section in your book.", 14));
     }
     private void bookMenu() {
         new AlertDialog.Builder(this).setTitle(book.title)
-                .setItems(new String[]{"Rename book", "Title this section", "Move section to trash", "Restore section", "Export section text", "Backup and import"}, (d, i) -> {
-                    switch (i) {
-                        case 0: prompt("Book name", book.title, value -> { book.title = value; app.save(); showBook(); }); break;
-                        case 1: renameSection(section, null); break;
-                        case 2:
-                            saveNow(); section.trashed = true; book.selectedSection = "";
-                            book.selected(); app.save(); showBook(); break;
-                        case 3: restoreSection(); break;
-                        case 4:
-                            Intent intent = new Intent(Intent.ACTION_SEND).setType("text/plain")
-                                    .putExtra(Intent.EXTRA_SUBJECT, section.title).putExtra(Intent.EXTRA_TEXT, section.text);
-                            startActivity(Intent.createChooser(intent, "Export section text")); break;
-                        case 5: transferMenu(); break;
-                        default: break;
-                    }
+                .setItems(new String[]{"Rename book", "Writing settings"}, (d, i) -> {
+                    if (i == 0) prompt("Book name", book.title, value -> { book.title = value; app.save(); showBook(); });
+                    else settings();
                 }).show();
     }
     private void transferMenu() {

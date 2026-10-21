@@ -23,7 +23,7 @@ public final class NotebookStore {
         try { bytes = Files.readAllBytes(file.toPath()); }
         catch (java.nio.file.NoSuchFileException e) {
             if (next.exists()) throw e;
-            Notebook empty = new Notebook(); empty.selected(); return empty;
+            return new Notebook();
         }
         return decode(new String(bytes, StandardCharsets.UTF_8));
     }

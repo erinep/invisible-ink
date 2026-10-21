@@ -62,6 +62,62 @@ public class DeviceSmokeTest {
         }
         return null;
     }
+    private android.view.accessibility.AccessibilityNodeInfo node(android.view.accessibility.AccessibilityNodeInfo root, String label) {
+        if (root == null) return null;
+        if (label.equalsIgnoreCase(root.getText() == null ? "" : root.getText().toString())
+                || label.contentEquals(root.getContentDescription() == null ? "" : root.getContentDescription())) return root;
+        for (int i=0;i<root.getChildCount();i++) {
+            android.view.accessibility.AccessibilityNodeInfo found=node(root.getChild(i),label);
+            if(found!=null)return found;
+        }
+        return null;
+    }
+    private android.view.accessibility.AccessibilityNodeInfo node(String label) {
+        long end=SystemClock.uptimeMillis()+5000;
+        android.view.accessibility.AccessibilityNodeInfo found;
+        do {
+            found=node(InstrumentationRegistry.getInstrumentation().getUiAutomation().getRootInActiveWindow(),label);
+            if(found!=null)return found;
+            SystemClock.sleep(100);
+        } while(SystemClock.uptimeMillis()<end);
+        return null;
+    }
+    private void click(String label) {
+        android.view.accessibility.AccessibilityNodeInfo target=node(label); assertNotNull(label,target);
+        assertTrue(target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK));
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+    private void enter(String label,String value) {
+        android.os.Bundle args=new android.os.Bundle();
+        args.putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,value);
+        assertTrue(node(label).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,args));
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+    @Test public void namedBookCreationAndSingleSectionNavigatorUseNativeDialogs() throws Exception {
+        int[] before={0}; main(() -> before[0]=app().library.books.size());
+        String name="Named journal " + Notebook.id();
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            click("+ New book"); click("Cancel"); main(() -> assertEquals(before[0],app().library.books.size()));
+            click("+ New book"); click("Create book");
+            main(() -> assertEquals(before[0],app().library.books.size()));
+            enter("Book name",name); enter("First section name (optional)","Opening thoughts"); click("Create book");
+            await(() -> app().library.selected().title.equals(name),5000);
+            scenario.onActivity(activity -> {
+                View root=activity.getWindow().getDecorView(); assertNull(button(root,"Rename section"));
+                assertNull(button(root,"Reorder sections")); assertNull(button(root,"Backup and import"));
+                assertEquals("Opening thoughts",app().library.selected().selected().title);
+            });
+            click("Sections ▾"); assertNotNull(node("1. Opening thoughts"));
+            Bitmap preview=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"sections-navigator.png"))) {
+                assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,stream));
+            }
+            preview.recycle(); click("Done");
+        }
+        await(() -> !app().unsaved(),10000);
+        Notebook disk=new NotebookStore(app().getFilesDir()).read(); assertEquals(name,disk.selected().title);
+        assertEquals("Opening thoughts",disk.selected().selected().title);
+    }
     @Test public void darkPreviewParagraphAndSectionControlsPreserveInk() throws Exception {
         final Notebook.Book[] draft = {null}; final Notebook.Section[] first = {null}, second = {null};
         main(() -> {
@@ -263,8 +319,9 @@ public class DeviceSmokeTest {
     @Test public void recognitionUndoRedoAndInFlightUndoUseNativeEngine() throws Exception {
         main(() -> app().downloadModel()); await(() -> app().ready,180000);
         Notebook.Section[] destination={null};
+        final String name="Undo runtime check " + Notebook.id();
         main(() -> {
-            Notebook.Book book=new Notebook.Book(); book.title="Undo runtime check"; book.manual=true;
+            Notebook.Book book=new Notebook.Book(); book.title=name; book.manual=true;
             Notebook.Section section=book.selected(); destination[0]=section;
             app().library.books.add(book); app().library.selectedBook=book.id;
             Notebook.Group group=new Notebook.Group(); group.started=1000; group.ended=1200;
@@ -283,7 +340,7 @@ public class DeviceSmokeTest {
         main(() -> { recognized[0]=destination[0].text; assertFalse(recognized[0].trim().isEmpty()); });
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> { View root=activity.getWindow().getDecorView();
-                button(root,"Undo runtime check").performClick(); button(root,"Undo").performClick();
+                button(root,name).performClick(); button(root,"Undo").performClick();
                 assertEquals("",destination[0].text); assertEquals(1,destination[0].pending.size());
                 assertTrue(app().recognitionPaused(destination[0])); });
             scenario.recreate();

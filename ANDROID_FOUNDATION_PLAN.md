@@ -26,7 +26,7 @@ suggest rather than rewrite. Export/Drive sync are explicitly deferred.
   Test mixed editing, destination shifts, recognition races and bounded history.
   State honestly that session history resets if the process is restarted unless
   durable history is implemented and verified later in this pass.
-- [ ] 2. Coherent navigation and creation. One section navigator for opening, naming,
+- [x] 2. Coherent navigation and creation. One section navigator for opening, naming,
   ordering, adding and trash; one book menu for infrequent actions. Remove duplicate
   feature buttons. New book asks for a name, optional first-section name, and does
   not silently open a pre-created untitled book. Preserve existing untitled books.
@@ -129,3 +129,37 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   and update actual keyboard visibility tests for Read (preserve geometry assertions).
   Update existing dialog tests for the deliberately changed navigation, not to conceal
   failures. Run native UI creation/undo tests and screenshots before final packaging.
+
+### 03:00 Toronto checkpoint — October 21
+
+- Completed navigation/creation milestone 2. Desk navigation is now Library, a
+  bounded-width book menu and Sections. Section navigation opens directly in one
+  navigator; each row has an options menu for rename, reorder and confirmed trash.
+  Selected section is highlighted. Add and restore are in the same navigator.
+  Last active section cannot be trashed, avoiding another surprise untitled page.
+- Book menu contains rename and writing settings. Removed duplicate section buttons,
+  bottom Settings button and export/import entry points. Transfer implementation,
+  additive recovery tests and data remain intact. Screenshot review caught stale
+  transfer status in the writing footer; that unused status clutter is now hidden too.
+- New book requires its name and offers a first-section name (defaults explicitly
+  to First section). Empty name shows an error, cancellation creates nothing. First
+  launch now starts with an empty library; existing untitled books are untouched.
+- Robolectric coverage updated to exercise actual new rename/reorder paths and
+  named creation, blank validation, cancellation and empty initial store. Existing
+  picker cancellation test invokes the preserved hidden helper and asserts no UI
+  entry point. Native test creates a named book through real Android dialogs,
+  validates cancellation/blank input, opens navigator and verifies saved names.
+- Verified build, lint and 39 JVM/Robolectric tests. Native suite: OK (8 tests),
+  including previous pressure/recovery/recognition/race/keyboard rotation coverage.
+  Fixed a test-isolation issue: native undo test now uses a unique book name when
+  an emulator already contains earlier runs' test books. Dialog test waits for real
+  accessibility windows and handles platform button capitalization.
+- Inspected sections-navigator.png and navigation-dark-write.png. Desk is visibly
+  simpler, section selected state and dialog actions are visible; Write excerpt
+  and ink retained. Final footer-only status cleanup was rebuilt/unit/lint verified
+  after those screenshots/native run. No physical tablet/pen claims.
+- NEXT: milestone 3 remove Mix, migrate saved Mix state to Write, use Read for full
+  editing. Update native keyboard tests to verify editor/controls globally visible
+  in both orientations; replace ink-in-Mix assertions with hidden ink in Read and
+  add Write visibility checks after closing keyboard. Capture light/dark screenshots.
+  Then final review, v0.3 packaging and handoff; do not stop just because it builds.

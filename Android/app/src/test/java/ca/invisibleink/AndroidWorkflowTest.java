@@ -87,6 +87,30 @@ public class AndroidWorkflowTest {
         button(decor,"Redo").performClick(); assertTrue(section.text.contains("more")); assertTrue(section.pending.isEmpty());
         controller.pause().stop().destroy();
     }
+    @Test public void firstRunRequiresNamedCreationAndCancellationLeavesNoBook() throws Exception {
+        assertTrue(new NotebookStore(Files.createTempDirectory("empty-library").toFile()).read().books.isEmpty());
+        app().library = new Notebook();
+        ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup();
+        View decor=controller.get().getWindow().getDecorView();
+        assertNull(button(decor,"Untitled book")); button(decor,"+ New book").performClick();
+        android.app.AlertDialog dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick();
+        assertTrue(app().library.books.isEmpty());
+        button(decor,"+ New book").performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        assertTrue(dialog.isShowing()); assertTrue(app().library.books.isEmpty());
+        EditText title=find(dialog.getWindow().getDecorView(),EditText.class);
+        title.setText("My journal");
+        ((EditText)((ViewGroup)title.getParent()).getChildAt(1)).setText("Opening thoughts");
+        dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(1,app().library.books.size()); assertEquals("My journal",app().library.selected().title);
+        assertEquals("Opening thoughts",app().library.selected().selected().title);
+        assertNotNull(button(decor,"Sections ▾")); assertNull(button(decor,"Backup and import"));
+        controller.pause().stop().destroy();
+    }
     @Test public void capturesPressureAndRejectsFingersAndCancellation() {
         Application context = app(); FrameLayout parent = new FrameLayout(context); InkView view = new InkView(context);
         parent.addView(view); view.layout(0, 0, 1000, 600);
@@ -191,7 +215,8 @@ public class AndroidWorkflowTest {
         ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
         MainActivity activity = controller.get(); View decor = activity.getWindow().getDecorView();
         for (int choice = 0; choice < 3; choice++) {
-            button(decor, "Backup and import").performClick();
+            assertNull(button(decor, "Backup and import"));
+            ReflectionHelpers.callInstanceMethod(activity, "transferMenu");
             android.app.AlertDialog dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
             dialog.getListView().performItemClick(null, choice, choice);
             org.robolectric.shadows.ShadowActivity.IntentForResult result = Shadows.shadowOf(activity).getNextStartedActivityForResult();
@@ -225,15 +250,21 @@ public class AndroidWorkflowTest {
         second.text = "Keep this section"; book.sections.add(second);
         ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
         View decor = controller.get().getWindow().getDecorView(); button(decor, "Untitled book").performClick();
-        button(decor, "Rename section").performClick();
+        assertNull(button(decor, "Rename section")); assertNull(button(decor, "Reorder sections"));
+        button(decor, "Sections ▾").performClick();
+        android.app.AlertDialog navigator = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        button(navigator.getWindow().getDecorView(), "⋮").performClick();
+        android.app.AlertDialog options = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        options.getListView().performItemClick(null,0,0);
         android.app.AlertDialog rename = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
         find(rename.getWindow().getDecorView(), EditText.class).setText("Opening");
         rename.getButton(android.content.DialogInterface.BUTTON_POSITIVE).performClick();
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals("Opening", book.selected().title);
-        button(decor, "Reorder sections").performClick();
-        android.app.AlertDialog manager = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
-        button(manager.getWindow().getDecorView(), "↓").performClick();
+        android.app.AlertDialog manager = navigator;
+        button(manager.getWindow().getDecorView(), "⋮").performClick();
+        options = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        options.getListView().performItemClick(null,1,1);
         assertSame(second, book.sections.get(0)); assertEquals("Keep this section", second.text);
         manager.dismiss(); controller.pause().stop().destroy();
     }
