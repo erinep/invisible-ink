@@ -4,6 +4,18 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class TabletFeaturesTest {
+    @Test public void dragDropMovesAcrossSectionsWithoutChangingTrashSelectionOrInk() {
+        Notebook.Book book=new Notebook.Book(); Notebook.Section a=book.selected();
+        Notebook.Section trash=new Notebook.Section(); trash.trashed=true; book.sections.add(trash);
+        Notebook.Section b=new Notebook.Section(), c=new Notebook.Section(); book.sections.add(b); book.sections.add(c);
+        a.text="Original words"; Notebook.Group ink=new Notebook.Group(); a.pending.add(ink);
+        assertTrue(book.dropSection(a.id,c.id,true));
+        assertSame(b,book.sections.get(0)); assertSame(trash,book.sections.get(1)); assertSame(a,book.sections.get(3));
+        assertEquals(a.id,book.selectedSection); assertEquals("Original words",a.text); assertSame(ink,a.pending.get(0));
+        assertFalse(book.dropSection(a.id,c.id,true)); assertTrue(book.dropSection(a.id,b.id,false));
+        assertSame(a,book.sections.get(0)); assertFalse(book.dropSection(trash.id,a.id,true));
+        assertFalse(book.dropSection(a.id,a.id,true)); assertFalse(book.dropSection("missing",a.id,false));
+    }
     @Test public void movingSectionsPreservesSelectionTrashAndPendingInk() throws Exception {
         Notebook n = new Notebook(); Notebook.Book b = n.selected(); Notebook.Section first = b.selected();
         Notebook.Section trash = new Notebook.Section(); trash.trashed = true; b.sections.add(trash);

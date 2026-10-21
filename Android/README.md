@@ -33,8 +33,9 @@ marker and paragraph number. Preview paragraph marks are not part of stored text
 Read shows full editable prose: select a location or fix words there, then return
 to Write to continue at that cursor. The Android Mix mode has been removed.
 
-Sections opens one navigator. Tap a section to open it; its options menu renames,
-moves earlier/later or moves it to trash with confirmation. Add and restore are
+Sections opens one navigator. Tap a section to open it. Hold its ≡ handle (or the section name) and drag above
+or below another section to reorder; order saves on drop. Its options menu renames
+or moves it to trash with confirmation. Accessible earlier/later actions are also available. Add and restore are
 in that navigator. Keep at least one active section per book. The book-title menu
 contains book renaming and Writing settings. Dark mode is in the library/settings.
 

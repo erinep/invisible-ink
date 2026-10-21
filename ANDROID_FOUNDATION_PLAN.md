@@ -225,3 +225,19 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
 - Packaged release/InvisibleInk-Android-v0.3.0/InvisibleInk.apk with handoff and SHA256SUMS.txt.
   APK SHA-256: 74df84848e46f4a294dac5985c02ed40cfbc55005552c337a5d7db29a2a558a9
   All scoped work complete; automation will be paused at this verified handoff.
+
+### Direct USB follow-up — section dragging
+
+- Replaced reorder menu commands with native hold-and-drag handles in Sections.
+  Tap still opens; name long-press also drags. Drop above/below another row inserts
+  before/after it; leaving/cancelling a drag does not mutate order. Scroll edges move
+  the list. Screen-reader users retain custom earlier/later actions on the handles.
+- Model reorder preserves trash slots, selected section, section identity and writing.
+  Added multi-position/no-op/invalid-source model coverage. Updated accessibility
+  reorder UI coverage. Full build, lint and 43 JVM/Robolectric checks passed.
+- All 11 native emulator tests passed, including an injected hold/move/drop gesture,
+  selected section + raw ink preservation and persisted order. Inspected section-drag.png.
+- Installed successfully over the app on physical SM-T970 R52NB0BKGZK using ADB and
+  opened it; no instrumentation or writing manipulation on that tablet. Physical
+  gesture feel awaits user feedback. Archived v0.3 APK remains the overnight baseline;
+  this follow-up is in the current source/build and direct USB installation.

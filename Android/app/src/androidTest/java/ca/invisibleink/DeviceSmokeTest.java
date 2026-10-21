@@ -164,6 +164,45 @@ public class DeviceSmokeTest {
         }
         await(() -> !app().unsaved(),10000); assertNull(app().saveError);
     }
+    @Test public void nativeSectionDragReordersAndPersistsWithoutChangingWriting() throws Exception {
+        String name="Drag check " + Notebook.id(); Notebook.Book[] book={null}; Notebook.Section[] first={null};
+        main(() -> {
+            book[0]=new Notebook.Book(); book[0].title=name; first[0]=book[0].selected();
+            first[0].title="First"; first[0].text="Keep my writing";
+            Notebook.Group group=new Notebook.Group(); group.strokes.add(stroke(1,2,3,4)); first[0].pending.add(group);
+            for(String title:new String[]{"Second","Third"}) { Notebook.Section section=new Notebook.Section(); section.title=title; book[0].sections.add(section); }
+            app().library.books.add(book[0]); app().library.selectedBook=book[0].id; app().save();
+        });
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
+            scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),name).performClick());
+            click("Sections ▾");
+            android.graphics.Rect from=new android.graphics.Rect(), to=new android.graphics.Rect();
+            node("Hold and drag to reorder First").getBoundsInScreen(from);
+            node("3. Third").getBoundsInScreen(to);
+            android.app.UiAutomation automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();
+            long down=SystemClock.uptimeMillis();
+            MotionEvent event=MotionEvent.obtain(down,down,MotionEvent.ACTION_DOWN,from.centerX(),from.centerY(),0);
+            event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle();
+            SystemClock.sleep(800);
+            for(int step=1;step<=16;step++) {
+                float y=from.centerY()+(to.bottom-6-from.centerY())*step/16f;
+                event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_MOVE,from.centerX(),y,0);
+                event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle(); SystemClock.sleep(30);
+            }
+            event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,from.centerX(),to.bottom-6,0);
+            event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle();
+            await(() -> book[0].sections.get(2)==first[0],5000);
+            assertNotNull(node("3. First"));
+            main(() -> { assertEquals(first[0].id,book[0].selectedSection); assertEquals("Keep my writing",first[0].text); assertEquals(1,first[0].pending.size()); });
+            Bitmap preview=automation.takeScreenshot();
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"section-drag.png"))) {
+                assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,stream));
+            }
+            preview.recycle(); click("Done");
+        }
+        await(() -> !app().unsaved(),10000);
+        assertEquals(first[0].id,new NotebookStore(app().getFilesDir()).read().selected().sections.get(2).id);
+    }
     @Test public void darkPreviewParagraphAndSectionControlsPreserveInk() throws Exception {
         final Notebook.Book[] draft = {null}; final Notebook.Section[] first = {null}, second = {null};
         main(() -> {

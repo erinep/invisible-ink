@@ -377,17 +377,70 @@ public final class MainActivity extends Activity {
         List<Notebook.Section> active = new ArrayList<>();
         for (Notebook.Section item : book.sections) if (!item.trashed) active.add(item);
         for (int i = 0; i < active.size(); i++) {
-            Notebook.Section item = active.get(i); LinearLayout line = row(); final int position = i;
+            Notebook.Section item = active.get(i); LinearLayout line = row();
             Button open = button((i + 1) + ". " + (item.title.isEmpty() ? "Untitled section" : item.title), () -> {
                 book.selectedSection = item.id; app.save(); dialog.dismiss(); showBook();
             });
             open.setSelected(item.id.equals(book.selectedSection));
             open.setMaxLines(2); open.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            Button grip = button("≡", () -> android.widget.Toast.makeText(this,
+                    "Hold the handle, then drag to a new position", android.widget.Toast.LENGTH_SHORT).show());
+            grip.setContentDescription("Hold and drag to reorder " + (item.title.isEmpty() ? "Untitled section" : item.title));
+            View.OnLongClickListener beginDrag = v -> v.startDragAndDrop(
+                    android.content.ClipData.newPlainText("Section", item.id), new View.DragShadowBuilder(line), item.id, 0);
+            grip.setOnLongClickListener(beginDrag); open.setOnLongClickListener(beginDrag);
+            grip.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+                @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                    super.onInitializeAccessibilityNodeInfo(host, info);
+                    info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(R.id.section_move_earlier,"Move earlier"));
+                    info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(R.id.section_move_later,"Move later"));
+                }
+                @Override public boolean performAccessibilityAction(View host, int action, Bundle args) {
+                    if (action == R.id.section_move_earlier || action == R.id.section_move_later) {
+                        if (book.moveSection(item.id, action == R.id.section_move_earlier ? -1 : 1)) {
+                            app.save(); fillSections(list, dialog);
+                        }
+                        return true;
+                    }
+                    return super.performAccessibilityAction(host, action, args);
+                }
+            });
+            line.setOnDragListener((v, event) -> {
+                Object source = event.getLocalState();
+                if (!(source instanceof String) || book.sections.stream().noneMatch(s -> !s.trashed && s.id.equals(source))) return false;
+                switch (event.getAction()) {
+                    case android.view.DragEvent.ACTION_DRAG_STARTED: return true;
+                    case android.view.DragEvent.ACTION_DRAG_ENTERED:
+                    case android.view.DragEvent.ACTION_DRAG_LOCATION:
+                        line.setBackgroundColor(colors.selected);
+                        if (list.getParent() instanceof ScrollView) {
+                            ScrollView scroll = (ScrollView)list.getParent();
+                            int[] rowLocation = new int[2], scrollLocation = new int[2];
+                            line.getLocationOnScreen(rowLocation); scroll.getLocationOnScreen(scrollLocation);
+                            float y = rowLocation[1] + event.getY() - scrollLocation[1];
+                            if (y < dp(48)) scroll.smoothScrollBy(0, -dp(24));
+                            else if (y > scroll.getHeight() - dp(48)) scroll.smoothScrollBy(0, dp(24));
+                        }
+                        return true;
+                    case android.view.DragEvent.ACTION_DRAG_EXITED:
+                    case android.view.DragEvent.ACTION_DRAG_ENDED:
+                        line.setBackgroundColor(Color.TRANSPARENT); return true;
+                    case android.view.DragEvent.ACTION_DROP:
+                        line.setBackgroundColor(Color.TRANSPARENT);
+                        if (book.dropSection((String)source, item.id, event.getY() >= line.getHeight() / 2f)) {
+                            app.save();
+                            // Rebuild after this dispatch, keeping native drag cleanup on the existing rows.
+                            list.post(() -> { if (dialog.isShowing()) fillSections(list, dialog); });
+                            list.announceForAccessibility("Section moved");
+                        }
+                        return true;
+                    default: return false;
+                }
+            });
+            line.addView(grip);
             line.addView(open, new LinearLayout.LayoutParams(0, -2, 1));
             Button more = button("⋮", () -> {
                 List<String> actions = new ArrayList<>(); actions.add("Rename");
-                if (position > 0) actions.add("Move earlier");
-                if (position < active.size() - 1) actions.add("Move later");
                 if (active.size() > 1) actions.add("Move to trash");
                 new AlertDialog.Builder(this).setTitle(item.title.isEmpty() ? "Untitled section" : item.title)
                         .setItems(actions.toArray(new String[0]), (d, which) -> {
@@ -401,16 +454,13 @@ public final class MainActivity extends Activity {
                                             if (item.id.equals(book.selectedSection)) { book.selectedSection = ""; book.selected(); }
                                             app.save(); dialog.dismiss(); showBook();
                                         }).show();
-                            } else {
-                                book.moveSection(item.id, action.equals("Move earlier") ? -1 : 1);
-                                app.save(); fillSections(list, dialog);
                             }
                         }).show();
             });
             more.setContentDescription("Options for " + (item.title.isEmpty() ? "Untitled section" : item.title));
             line.addView(more); list.addView(line);
         }
-        list.addView(label("Tap a section to open it. Use ⋮ to rename, move or trash it. Keep at least one section in your book.", 14));
+        list.addView(label("Tap to open. Hold ≡ and drag above or below a section to reorder. Use ⋮ to rename or trash.", 14));
     }
     private void bookMenu() {
         new AlertDialog.Builder(this).setTitle(book.title)

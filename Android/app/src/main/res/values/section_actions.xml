@@ -1,0 +1,4 @@
+<resources>
+    <item name="section_move_earlier" type="id" />
+    <item name="section_move_later" type="id" />
+</resources>

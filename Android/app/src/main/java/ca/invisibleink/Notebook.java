@@ -152,6 +152,22 @@ public final class Notebook {
             Collections.swap(sections, from, to);
             return true;
         }
+        /** Place one active section before/after another, keeping trash slots and identity. */
+        public boolean dropSection(String sourceId, String targetId, boolean after) {
+            if (sourceId.equals(targetId)) return false;
+            List<Section> active = new ArrayList<>(); Section source = null, target = null;
+            for (Section item : sections) if (!item.trashed) {
+                active.add(item); if (item.id.equals(sourceId)) source = item;
+                if (item.id.equals(targetId)) target = item;
+            }
+            if (source == null || target == null) return false;
+            List<Section> original = new ArrayList<>(active);
+            active.remove(source); active.add(active.indexOf(target) + (after ? 1 : 0), source);
+            if (active.equals(original)) return false;
+            int index = 0;
+            for (int i = 0; i < sections.size(); i++) if (!sections.get(i).trashed) sections.set(i, active.get(index++));
+            return true;
+        }
         public Book copy() {
             Book result = new Book(); result.id = id; result.title = title;
             result.selectedSection = selectedSection; result.idleMillis = idleMillis;

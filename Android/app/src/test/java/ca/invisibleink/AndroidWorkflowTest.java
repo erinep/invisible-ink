@@ -300,9 +300,8 @@ public class AndroidWorkflowTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals("Opening", book.selected().title);
         android.app.AlertDialog manager = navigator;
-        button(manager.getWindow().getDecorView(), "⋮").performClick();
-        options = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
-        options.getListView().performItemClick(null,1,1);
+        Button grip = button(manager.getWindow().getDecorView(), "≡");
+        assertTrue(grip.performAccessibilityAction(R.id.section_move_later, null));
         assertSame(second, book.sections.get(0)); assertEquals("Keep this section", second.text);
         manager.dismiss(); controller.pause().stop().destroy();
     }
