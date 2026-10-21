@@ -29,7 +29,7 @@ Create a named book from the library. Its optional first-page name defaults to
 First page. Existing books, including untitled ones, are preserved.
 
 Freehand provides the pen surface and a short excerpt of surrounding text, insertion
-marker and paragraph number. Preview paragraph marks are not part of stored text.
+marker and inline paragraph marks. Preview paragraph marks are not part of stored text.
 A real switch between Freehand and Type labels changes modes. Type shows full editable prose: select a location or fix words there, then return
 to Freehand to continue at that cursor. The Android Mix mode has been removed.
 
@@ -49,7 +49,7 @@ controls; the settle arrow appears only in Manual mode, with an Auto settle disa
 runs on the tablet. Without the model, original ink remains available for later use.
 Automatic recognition waits for a sufficient pen pause and successful saving.
 
-+ Paragraph inserts an explicit, undoable break and gives paragraph-number feedback.
++ Paragraph inserts an explicit, undoable break, shown by an inline ¶ in the excerpt, without a paragraph heading or popup.
 Earlier pending ink stays before the break; subsequent ink follows it. Keyboard
 Enter uses the same rule. Recognition line wrapping does not invent paragraphs.
 

@@ -419,7 +419,7 @@ public final class MainActivity extends Activity {
     }
     private void updateExcerpt() {
         if (excerpt != null && section != null) excerpt.setText(getString(R.string.write_excerpt,
-                TextExcerpt.paragraphNumber(section.text, section.caret), TextExcerpt.around(section.text, section.caret)));
+                TextExcerpt.around(section.text, section.caret)));
     }
     private void newParagraph() {
         ink.finishPartial(); ink.seal();
@@ -432,7 +432,6 @@ public final class MainActivity extends Activity {
         refresh(); app.save();
         int number = TextExcerpt.paragraphNumber(section.text, section.caret);
         String message = getString(R.string.paragraph_started, number);
-        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show();
         excerpt.announceForAccessibility(message);
         excerpt.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
     }

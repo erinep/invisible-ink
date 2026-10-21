@@ -342,13 +342,13 @@ public class DeviceSmokeTest {
                 assertNotNull(textContaining(root, "Before the break")); button(root, "+ Paragraph").performClick();
                 assertEquals("Before the break\n", first[0].text);
                 assertEquals(16, first[0].pending.get(0).anchor);
-                assertTrue(textContaining(root, "Paragraph 2").getText().toString().contains("¶"));
+                assertTrue(textContaining(root, "¶").getText().toString().contains("¶"));
             });
             scenario.recreate();
             scenario.onActivity(activity -> {
                 View root = activity.getWindow().getDecorView();
                 assertEquals(new InkPalette(true).text, editor(root).getCurrentTextColor());
-                assertNotNull(textContaining(root, "Paragraph 2"));
+                assertNotNull(textContaining(root, "¶"));
             });
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             Bitmap preview = InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();

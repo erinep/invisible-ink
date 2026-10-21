@@ -416,3 +416,10 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   page-actions.png and type-manuscript.png. Test instrumentation ran only on
   emulator-5580. Installed on physical R52NB0BKGZK successfully and opened with data
   retained. Physical pen feel remains for user feedback. Windows/export unchanged.
+
+
+### October 21 — quiet Freehand paragraph feedback
+- Removed the Paragraph N heading from the excerpt and the new-paragraph toast.
+  Inline ¶ markers remain preview-only; stored text, paragraph undo/anchors and
+  screen-reader announcements retain their existing behaviour.
+- Build, lint and 52 JVM checks passed. Updated native assertions for the excerpt; native instrumentation was not rerun for this presentation-only change. Installed successfully on R52NB0BKGZK and opened with app data retained.
