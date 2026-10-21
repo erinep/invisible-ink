@@ -155,7 +155,8 @@ public class AndroidWorkflowTest {
         Notebook.Section second=new Notebook.Section(); second.title="Second"; book.sections.add(second);
         ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup();
         View decor=controller.get().getWindow().getDecorView(); button(decor,"Untitled book").performClick();
-        assertNull(button(decor,"‹ Library")); assertNull(button(decor,"Untitled book ▾")); assertNull(button(decor,"+"));
+        assertNull(button(decor,"‹ Library")); assertNull(button(decor,"Untitled book ▾"));
+        assertNotNull(button(decor,"‹")); assertNotNull(button(decor,"+"));
         InkView sameSurface=find(decor,InkView.class);
         assertTrue(button(decor,"First").isSelected()); button(decor,"Second").performClick();
         assertSame(sameSurface,find(decor,InkView.class));

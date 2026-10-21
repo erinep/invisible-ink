@@ -43,6 +43,7 @@ public final class MainActivity extends Activity {
     private Workspace writingArea;
     private LinearLayout sectionTabs;
     private HorizontalScrollView tabScroll;
+    private View dropMarkerOwner;
     private String mode = "Write";
     private boolean libraryScreen = true, updating, keyboardShown;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -102,6 +103,7 @@ public final class MainActivity extends Activity {
     private void base() {
         if (ink != null) { ink.finishPartial(); ink.seal(); }
         handler.removeCallbacks(autoRecognize);
+        clearDropMarker(null);
         modeButtons.clear(); sectionTabs = null; tabScroll = null;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(colors.desk); root.setPadding(dp(12), dp(8), dp(12), dp(8));
@@ -139,7 +141,11 @@ public final class MainActivity extends Activity {
         heading = label("", 20);
         tabScroll = new HorizontalScrollView(this); tabScroll.setHorizontalScrollBarEnabled(false);
         sectionTabs = row(); tabScroll.addView(sectionTabs);
-        root.addView(tabScroll, new LinearLayout.LayoutParams(-1, -2)); fillSectionTabs(true);
+        LinearLayout tabBar = row();
+        Button back = tabControl("‹", () -> { saveNow(); showLibrary(); });
+        back.setContentDescription("Back to notebooks"); tabBar.addView(back, new LinearLayout.LayoutParams(dp(48),dp(44)));
+        tabBar.addView(tabScroll,new LinearLayout.LayoutParams(0,-2,1));
+        root.addView(tabBar,new LinearLayout.LayoutParams(-1,-2)); fillSectionTabs(true);
         excerpt = label("", 16); excerpt.setPadding(dp(12), dp(8), dp(12), dp(8));
         excerpt.setMaxLines(4); excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);
         excerpt.setBackgroundColor(colors.paper); root.addView(excerpt);
@@ -395,7 +401,7 @@ public final class MainActivity extends Activity {
     }
     private void fillSectionTabs(boolean revealSelected) {
         if (sectionTabs == null) return;
-        sectionTabs.removeAllViews();
+        clearDropMarker(null); sectionTabs.removeAllViews();
         for (Notebook.Section item : book.sections) if (!item.trashed) {
             String title = item.title.isEmpty() ? "Untitled section" : item.title;
             Button tab = button(title, () -> {
@@ -420,8 +426,8 @@ public final class MainActivity extends Activity {
                         v.getParent().requestDisallowInterceptTouchEvent(true); return false;
                     case android.view.MotionEvent.ACTION_MOVE:
                         if (!dragging[0] && Math.abs(event.getX()-down[0]) > android.view.ViewConfiguration.get(this).getScaledTouchSlop()) {
-                            saveNow(); dragging[0]=v.startDragAndDrop(android.content.ClipData.newPlainText("Section",item.id),
-                                    new View.DragShadowBuilder(v),item.id,0);
+                            saveNow(); clearDropMarker(null); dragging[0]=v.startDragAndDrop(android.content.ClipData.newPlainText("Section",item.id),
+                                    tabShadow(v),item.id,0);
                             v.setPressed(false); return dragging[0];
                         }
                         return dragging[0];
@@ -434,9 +440,9 @@ public final class MainActivity extends Activity {
             tab.setTag(item); tab.setSelected(item == section); tab.setMaxWidth(dp(220)); tab.setMaxLines(1);
             tab.setEllipsize(android.text.TextUtils.TruncateAt.END); tab.setContentDescription("Section: " + title);
             tab.setOnLongClickListener(v -> {
-                saveNow();
+                saveNow(); clearDropMarker(null);
                 return v.startDragAndDrop(android.content.ClipData.newPlainText("Section", item.id),
-                        new View.DragShadowBuilder(v), item.id, 0);
+                        tabShadow(v), item.id, 0);
             });
             tab.setAccessibilityDelegate(new View.AccessibilityDelegate() {
                 @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
@@ -460,19 +466,20 @@ public final class MainActivity extends Activity {
                 Object source = event.getLocalState();
                 if (!(source instanceof String) || book.sections.stream().noneMatch(s -> !s.trashed && s.id.equals(source))) return false;
                 switch (event.getAction()) {
-                    case android.view.DragEvent.ACTION_DRAG_STARTED: return true;
+                    case android.view.DragEvent.ACTION_DRAG_STARTED: clearDropMarker(null); return true;
                     case android.view.DragEvent.ACTION_DRAG_ENTERED:
                     case android.view.DragEvent.ACTION_DRAG_LOCATION:
                         marker.after = event.getX() >= tab.getWidth()/2f;
+                        if (dropMarkerOwner != tab) { clearDropMarker(null); dropMarkerOwner = tab; }
                         tab.setForeground(marker); marker.invalidateSelf();
                         float x = tab.getLeft() - tabScroll.getScrollX() + event.getX();
                         if (x < dp(48)) tabScroll.smoothScrollBy(-dp(24), 0);
                         else if (x > tabScroll.getWidth() - dp(48)) tabScroll.smoothScrollBy(dp(24), 0);
                         return true;
-                    case android.view.DragEvent.ACTION_DRAG_EXITED:
-                    case android.view.DragEvent.ACTION_DRAG_ENDED: tab.setForeground(null); return true;
+                    case android.view.DragEvent.ACTION_DRAG_EXITED: clearDropMarker(tab); return true;
+                    case android.view.DragEvent.ACTION_DRAG_ENDED: clearDropMarker(null); return true;
                     case android.view.DragEvent.ACTION_DROP:
-                        tab.setForeground(null);
+                        clearDropMarker(null);
                         if (book.dropSection((String)source, item.id, event.getX() >= tab.getWidth()/2f)) {
                             app.save(); sectionTabs.post(() -> { if (!isDestroyed() && sectionTabs != null) fillSectionTabs(false); });
                             tab.announceForAccessibility("Section moved");
@@ -486,6 +493,29 @@ public final class MainActivity extends Activity {
                 if (tabScroll != null && tab.getParent() == sectionTabs) tabScroll.smoothScrollTo(Math.max(0, tab.getLeft()-dp(24)),0);
             });
         }
+        Button add = tabControl("+",this::addSection); add.setContentDescription("New section");
+        sectionTabs.addView(add,new LinearLayout.LayoutParams(dp(48),dp(44)));
+    }
+    private Button tabControl(String text, Runnable action) {
+        Button control=button(text,action); control.setTextSize(22); control.setTypeface(Typeface.DEFAULT);
+        control.setMinWidth(0); control.setMinimumWidth(0); control.setMinHeight(dp(44)); control.setMinimumHeight(dp(44));
+        control.setPadding(0,0,0,0); control.setElevation(0); control.setStateListAnimator(null);
+        control.setBackgroundTintList(null); control.setBackgroundColor(Color.TRANSPARENT); return control;
+    }
+    private void clearDropMarker(View owner) {
+        if (dropMarkerOwner != null && (owner == null || owner == dropMarkerOwner)) {
+            dropMarkerOwner.setForeground(null); dropMarkerOwner = null;
+        }
+    }
+    private View.DragShadowBuilder tabShadow(View source) {
+        return new View.DragShadowBuilder(source) {
+            @Override public void onDrawShadow(android.graphics.Canvas canvas) {
+                android.graphics.drawable.Drawable foreground = source.getForeground();
+                source.setForeground(null);
+                try { super.onDrawShadow(canvas); }
+                finally { source.setForeground(foreground); }
+            }
+        };
     }
     /** Foreground feedback changes no tab geometry while the pointer moves. */
     private final class TabDropMarker extends android.graphics.drawable.Drawable {

@@ -293,3 +293,18 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   marker present while hovering, no early reorder, cleared after drop, visual/saved
   order and pending ink preserved. Inspected tab-insertion-marker.png during drag.
 - Installed successfully on R52NB0BKGZK with data retained and opened the app.
+
+### Direct USB follow-up — browser-style back / plus and single marker
+
+- Added a fixed left ‹ control in the tab row returning to notebook selection,
+  saving ink first. Added a flat + after the last section to create a named section.
+  Tabs keep their direct drag/switch behavior; controls share the compact strip.
+- Insertion feedback now has one explicit owner. Moving between tabs clears the
+  previous foreground; late exit events only clear their own marker. Clear on drag
+  start/end/drop, strip rebuild and screen navigation. Custom drag shadow drawing
+  excludes foreground markers so the indicator cannot be copied into the ghost.
+- Build/lint and 44 JVM/Robolectric tests pass. Full native suite OK (11 tests),
+  including plus-tab creation/empty-name validation, back to notebooks/reopen, direct
+  drag, exactly one marker while hovering, clean drop, preserved writing and keyboard
+  layouts. Inspected browser-tab-marker.png: one insertion edge and clean ghost.
+- Installed successfully on physical R52NB0BKGZK and opened; existing writing retained.

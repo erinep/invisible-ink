@@ -146,7 +146,7 @@ public class DeviceSmokeTest {
         });
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),name).performClick());
-            click("⋯"); click("Manage sections"); click("+ Section"); click("Save");
+            click("New section"); click("Save");
             main(() -> assertEquals(1,book[0].sections.size()));
             enter("Name","Second passage"); click("Save");
             main(() -> { assertEquals(2,book[0].sections.size()); assertEquals("Second passage",book[0].selected().title); });
@@ -161,6 +161,8 @@ public class DeviceSmokeTest {
                 assertEquals("Keep this second passage too.",book[0].sections.get(1).text);
                 assertEquals("Preserve the opening words.",book[0].sections.get(0).text); });
             click("⋯"); click("Writing settings"); assertNotNull(node("Retry saving")); click("Done");
+            click("Back to notebooks"); assertNotNull(node("+ New book")); click(name);
+            assertNotNull(node("Section: Opening"));
         }
         await(() -> !app().unsaved(),10000); assertNull(app().saveError);
     }
@@ -192,6 +194,10 @@ public class DeviceSmokeTest {
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             scenario.onActivity(activity -> {
                 assertNotNull("Insertion marker missing",button(activity.getWindow().getDecorView(),"Third").getForeground());
+                int markers=0;
+                for(String title:new String[]{"First","Second","Third"})
+                    if(button(activity.getWindow().getDecorView(),title).getForeground()!=null)markers++;
+                assertEquals("Multiple insertion highlights",1,markers);
                 assertSame("Hover must not reorder",first[0],book[0].sections.get(0));
             });
             Bitmap hover=automation.takeScreenshot();
