@@ -40,6 +40,8 @@ public final class MainActivity extends Activity {
     private InkPalette colors;
     private LinearLayout root;
     private Workspace writingArea;
+    private LinearLayout sectionTabs;
+    private HorizontalScrollView tabScroll;
     private String mode = "Write";
     private boolean libraryScreen = true, updating, keyboardShown;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -99,7 +101,7 @@ public final class MainActivity extends Activity {
     private void base() {
         if (ink != null) { ink.finishPartial(); ink.seal(); }
         handler.removeCallbacks(autoRecognize);
-        modeButtons.clear();
+        modeButtons.clear(); sectionTabs = null; tabScroll = null;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(colors.desk); root.setPadding(dp(12), dp(8), dp(12), dp(8));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -139,9 +141,13 @@ public final class MainActivity extends Activity {
         bookActions.setMaxWidth(dp(240)); bookActions.setMaxLines(1);
         bookActions.setEllipsize(android.text.TextUtils.TruncateAt.END);
         navigation.addView(bookActions);
-        navigation.addView(button("Sections ▾", this::manageSections));
+        Button manage = button("⋯", this::manageSections); manage.setContentDescription("Manage sections");
+        navigation.addView(manage);
         scrollRow(root, navigation);
-        heading = label("", 20); root.addView(heading);
+        heading = label("", 20);
+        tabScroll = new HorizontalScrollView(this); tabScroll.setHorizontalScrollBarEnabled(false);
+        sectionTabs = row(); tabScroll.addView(sectionTabs);
+        root.addView(tabScroll, new LinearLayout.LayoutParams(-1, -2)); fillSectionTabs(true);
         excerpt = label("", 16); excerpt.setPadding(dp(12), dp(8), dp(12), dp(8));
         excerpt.setMaxLines(4); excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);
         excerpt.setBackgroundColor(colors.paper); root.addView(excerpt);
@@ -249,6 +255,14 @@ public final class MainActivity extends Activity {
         status.setText(getString(R.string.desk_status, saving, app.recognitionStatus, pending));
         if (libraryScreen || editor == null) return;
         heading.setText(section.title.isEmpty() ? "Untitled section" : section.title);
+        if (sectionTabs != null) for (int i = 0; i < sectionTabs.getChildCount(); i++) {
+            View child = sectionTabs.getChildAt(i);
+            if (child.getTag() instanceof Notebook.Section) {
+                Notebook.Section item = (Notebook.Section)child.getTag();
+                String title = item.title.isEmpty() ? "Untitled section" : item.title;
+                ((Button)child).setText(title); child.setContentDescription("Section: " + title);
+            }
+        }
         if (!editor.getText().toString().equals(section.text)) {
             updating = true; editor.setText(section.text);
             editor.setSelection(Math.min(section.caret, section.text.length())); updating = false;
@@ -359,20 +373,88 @@ public final class MainActivity extends Activity {
         }));
         dialog.show();
     }
+    private void addSection() {
+        saveNow(); prompt("New section", "", name -> {
+            Notebook.Section added = new Notebook.Section(); added.title = name; book.sections.add(added);
+            book.selectedSection = added.id; app.save(); showBook();
+        });
+    }
+    private void fillSectionTabs(boolean revealSelected) {
+        if (sectionTabs == null) return;
+        sectionTabs.removeAllViews();
+        for (Notebook.Section item : book.sections) if (!item.trashed) {
+            String title = item.title.isEmpty() ? "Untitled section" : item.title;
+            Button tab = button(title, () -> {
+                if (section == item) return;
+                saveNow(); book.selectedSection = item.id; app.save(); showBook();
+            });
+            tab.setTag(item); tab.setSelected(item == section); tab.setMaxWidth(dp(220)); tab.setMaxLines(1);
+            tab.setEllipsize(android.text.TextUtils.TruncateAt.END); tab.setContentDescription("Section: " + title);
+            tab.setOnLongClickListener(v -> {
+                saveNow();
+                return v.startDragAndDrop(android.content.ClipData.newPlainText("Section", item.id),
+                        new View.DragShadowBuilder(v), item.id, 0);
+            });
+            tab.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+                @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                    super.onInitializeAccessibilityNodeInfo(host, info);
+                    info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(R.id.section_move_earlier,"Move earlier"));
+                    info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(R.id.section_move_later,"Move later"));
+                }
+                @Override public boolean performAccessibilityAction(View host, int action, Bundle args) {
+                    if (action == R.id.section_move_earlier || action == R.id.section_move_later) {
+                        saveNow();
+                        if (book.moveSection(item.id, action == R.id.section_move_earlier ? -1 : 1)) {
+                            app.save(); fillSectionTabs(false);
+                        }
+                        return true;
+                    }
+                    return super.performAccessibilityAction(host, action, args);
+                }
+            });
+            tab.setOnDragListener((v, event) -> {
+                Object source = event.getLocalState();
+                if (!(source instanceof String) || book.sections.stream().noneMatch(s -> !s.trashed && s.id.equals(source))) return false;
+                switch (event.getAction()) {
+                    case android.view.DragEvent.ACTION_DRAG_STARTED: return true;
+                    case android.view.DragEvent.ACTION_DRAG_ENTERED:
+                    case android.view.DragEvent.ACTION_DRAG_LOCATION:
+                        tab.setAlpha(.6f);
+                        float x = tab.getLeft() - tabScroll.getScrollX() + event.getX();
+                        if (x < dp(48)) tabScroll.smoothScrollBy(-dp(24), 0);
+                        else if (x > tabScroll.getWidth() - dp(48)) tabScroll.smoothScrollBy(dp(24), 0);
+                        return true;
+                    case android.view.DragEvent.ACTION_DRAG_EXITED:
+                    case android.view.DragEvent.ACTION_DRAG_ENDED: tab.setAlpha(1); return true;
+                    case android.view.DragEvent.ACTION_DROP:
+                        tab.setAlpha(1);
+                        if (book.dropSection((String)source, item.id, event.getX() >= tab.getWidth()/2f)) {
+                            app.save(); sectionTabs.post(() -> { if (!isDestroyed() && sectionTabs != null) fillSectionTabs(false); });
+                            tab.announceForAccessibility("Section moved");
+                        }
+                        return true;
+                    default: return false;
+                }
+            });
+            sectionTabs.addView(tab);
+            if (revealSelected && item == section) tab.post(() -> {
+                if (tabScroll != null && tab.getParent() == sectionTabs) tabScroll.smoothScrollTo(Math.max(0, tab.getLeft()-dp(24)),0);
+            });
+        }
+        Button add = button("+", this::addSection); add.setContentDescription("New section"); sectionTabs.addView(add);
+    }
     private void manageSections() {
         saveNow();
         ScrollView scroll = new ScrollView(this);
         LinearLayout list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); scroll.addView(list);
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Sections · " + book.title).setView(scroll)
                 .setPositiveButton("Done", null)
-                .setNeutralButton("+ Section", (d, which) -> prompt("New section", "", name -> {
-                    Notebook.Section added = new Notebook.Section(); added.title = name; book.sections.add(added);
-                    book.selectedSection = added.id; app.save(); showBook();
-                }))
+                .setNeutralButton("+ Section", (d, which) -> addSection())
                 .setNegativeButton("Restore", (d, which) -> restoreSection()).create();
         fillSections(list, dialog); dialog.show();
     }
     private void fillSections(LinearLayout list, AlertDialog dialog) {
+        fillSectionTabs(false);
         list.removeAllViews();
         List<Notebook.Section> active = new ArrayList<>();
         for (Notebook.Section item : book.sections) if (!item.trashed) active.add(item);

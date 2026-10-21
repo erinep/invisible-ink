@@ -108,7 +108,7 @@ public class AndroidWorkflowTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals(1,app().library.books.size()); assertEquals("My journal",app().library.selected().title);
         assertEquals("Opening thoughts",app().library.selected().selected().title);
-        assertNotNull(button(decor,"Sections ▾")); assertNull(button(decor,"Backup and import"));
+        assertNotNull(button(decor,"⋯")); assertNull(button(decor,"Backup and import"));
         controller.pause().stop().destroy();
     }
     @Test public void legacyMixRecreationOpensWriteWithoutChangingWriting() {
@@ -148,6 +148,20 @@ public class AndroidWorkflowTest {
         } finally {
             java.util.concurrent.ExecutorService disk=ReflectionHelpers.getField(saving,"disk"); disk.shutdownNow();
         }
+    }
+    @Test public void tabsSwitchDirectlyAndAccessibleReorderKeepsSelectionAndInk() {
+        Notebook.Book book=app().library.selected(); Notebook.Section first=book.selected(); first.title="First";
+        first.text="Keep these words"; Notebook.Group group=new Notebook.Group(); first.pending.add(group);
+        Notebook.Section second=new Notebook.Section(); second.title="Second"; book.sections.add(second);
+        ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup();
+        View decor=controller.get().getWindow().getDecorView(); button(decor,"Untitled book").performClick();
+        assertTrue(button(decor,"First").isSelected()); button(decor,"Second").performClick();
+        assertEquals(second.id,book.selectedSection); assertTrue(button(decor,"Second").isSelected());
+        assertTrue(button(decor,"Second").performAccessibilityAction(R.id.section_move_earlier,null));
+        assertSame(second,book.sections.get(0)); assertEquals(second.id,book.selectedSection);
+        button(decor,"First").performClick(); assertEquals(first.id,book.selectedSection);
+        assertEquals("Keep these words",first.text); assertSame(group,first.pending.get(0));
+        controller.pause().stop().destroy();
     }
     @Test public void capturesPressureAndRejectsFingersAndCancellation() {
         Application context = app(); FrameLayout parent = new FrameLayout(context); InkView view = new InkView(context);
@@ -289,7 +303,7 @@ public class AndroidWorkflowTest {
         ActivityController<MainActivity> controller = Robolectric.buildActivity(MainActivity.class).setup();
         View decor = controller.get().getWindow().getDecorView(); button(decor, "Untitled book").performClick();
         assertNull(button(decor, "Rename section")); assertNull(button(decor, "Reorder sections"));
-        button(decor, "Sections ▾").performClick();
+        button(decor, "⋯").performClick();
         android.app.AlertDialog navigator = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
         button(navigator.getWindow().getDecorView(), "⋮").performClick();
         android.app.AlertDialog options = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();

@@ -126,7 +126,7 @@ public class DeviceSmokeTest {
                 assertNull(button(root,"Reorder sections")); assertNull(button(root,"Backup and import"));
                 assertEquals("Opening thoughts",app().library.selected().selected().title);
             });
-            click("Sections ▾"); assertNotNull(node("1. Opening thoughts"));
+            click("⋯"); assertNotNull(node("1. Opening thoughts"));
             Bitmap preview=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
             try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"sections-navigator.png"))) {
                 assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,stream));
@@ -146,7 +146,7 @@ public class DeviceSmokeTest {
         });
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),name).performClick());
-            click("Sections ▾"); click("+ Section"); click("Save");
+            click("⋯"); click("+ Section"); click("Save");
             main(() -> assertEquals(1,book[0].sections.size()));
             enter("Name","Second passage"); click("Save");
             main(() -> { assertEquals(2,book[0].sections.size()); assertEquals("Second passage",book[0].selected().title); });
@@ -154,9 +154,9 @@ public class DeviceSmokeTest {
                 View root=activity.getWindow().getDecorView(); button(root,"Read").performClick();
                 editor(root).setText("Keep this second passage too.");
             });
-            click("Sections ▾"); click("Options for Second passage"); click("Move to trash"); click("Move to trash");
+            click("⋯"); click("Options for Second passage"); click("Move to trash"); click("Move to trash");
             main(() -> { assertTrue(book[0].sections.get(1).trashed); assertEquals("Opening",book[0].selected().title); });
-            click("Sections ▾"); click("Restore"); click("Second passage");
+            click("⋯"); click("Restore"); click("Second passage");
             main(() -> { assertFalse(book[0].sections.get(1).trashed);
                 assertEquals("Keep this second passage too.",book[0].sections.get(1).text);
                 assertEquals("Preserve the opening words.",book[0].sections.get(0).text); });
@@ -164,7 +164,7 @@ public class DeviceSmokeTest {
         }
         await(() -> !app().unsaved(),10000); assertNull(app().saveError);
     }
-    @Test public void nativeSectionDragReordersAndPersistsWithoutChangingWriting() throws Exception {
+    @Test public void nativeSectionTabDragReordersAndPersistsWithoutChangingWriting() throws Exception {
         String name="Drag check " + Notebook.id(); Notebook.Book[] book={null}; Notebook.Section[] first={null};
         main(() -> {
             book[0]=new Notebook.Book(); book[0].title=name; first[0]=book[0].selected();
@@ -175,30 +175,38 @@ public class DeviceSmokeTest {
         });
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)) {
             scenario.onActivity(activity -> button(activity.getWindow().getDecorView(),name).performClick());
-            click("Sections ▾");
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync(); SystemClock.sleep(600);
             android.graphics.Rect from=new android.graphics.Rect(), to=new android.graphics.Rect();
-            node("Hold and drag to reorder First").getBoundsInScreen(from);
-            node("3. Third").getBoundsInScreen(to);
+            node("Section: First").getBoundsInScreen(from);
+            node("Section: Third").getBoundsInScreen(to);
             android.app.UiAutomation automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();
             long down=SystemClock.uptimeMillis();
             MotionEvent event=MotionEvent.obtain(down,down,MotionEvent.ACTION_DOWN,from.centerX(),from.centerY(),0);
             event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle();
             SystemClock.sleep(800);
             for(int step=1;step<=16;step++) {
-                float y=from.centerY()+(to.bottom-6-from.centerY())*step/16f;
-                event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_MOVE,from.centerX(),y,0);
+                float x=from.centerX()+(to.right-6-from.centerX())*step/16f;
+                event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_MOVE,x,from.centerY(),0);
                 event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle(); SystemClock.sleep(30);
             }
-            event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,from.centerX(),to.bottom-6,0);
+            event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),MotionEvent.ACTION_UP,to.right-6,from.centerY(),0);
             event.setSource(InputDevice.SOURCE_TOUCHSCREEN); assertTrue(automation.injectInputEvent(event,true)); event.recycle();
             await(() -> book[0].sections.get(2)==first[0],5000);
-            assertNotNull(node("3. First"));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync(); SystemClock.sleep(300);
+            scenario.onActivity(activity -> {
+                View root=activity.getWindow().getDecorView();
+                assertTrue("Tabs did not visually reorder",button(root,"First").getLeft()>button(root,"Third").getLeft());
+            });
+            assertNotNull(node("Section: First"));
             main(() -> { assertEquals(first[0].id,book[0].selectedSection); assertEquals("Keep my writing",first[0].text); assertEquals(1,first[0].pending.size()); });
             Bitmap preview=automation.takeScreenshot();
-            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"section-drag.png"))) {
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"section-tabs.png"))) {
                 assertTrue(preview.compress(Bitmap.CompressFormat.PNG,100,stream));
             }
-            preview.recycle(); click("Done");
+            preview.recycle(); click("Section: Second");
+            main(() -> assertEquals("Second",book[0].selected().title));
+            click("Section: First");
+            main(() -> { assertEquals(first[0].id,book[0].selectedSection); assertEquals(1,first[0].pending.size()); });
         }
         await(() -> !app().unsaved(),10000);
         assertEquals(first[0].id,new NotebookStore(app().getFilesDir()).read().selected().sections.get(2).id);

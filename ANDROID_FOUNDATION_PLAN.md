@@ -241,3 +241,22 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   opened it; no instrumentation or writing manipulation on that tablet. Physical
   gesture feel awaits user feedback. Archived v0.3 APK remains the overnight baseline;
   this follow-up is in the current source/build and direct USB installation.
+
+### Direct USB follow-up — always-visible section tabs
+
+- Sections are now scrollable tabs above the paper, with active highlighting and
+  a + tab for adding. Tap switches directly after saving partial ink; hold-and-drag
+  horizontally reorders in place, saves and retains selection. Edge scrolling and
+  screen-reader earlier/later actions remain. ⋯ contains infrequent rename/trash/
+  restore management; opening a menu is unnecessary for switching or reordering.
+- Replaced the duplicate section heading with the tab strip. Renaming/manager order
+  changes keep tabs synchronized without rebuilding them on every save notification.
+- Build, lint and 44 JVM/Robolectric tests pass. All 11 native emulator regressions
+  pass, including direct horizontal tab drag, selection/pending-ink preservation,
+  persisted order, tab switching and visible keyboard geometry in both orientations.
+- Strengthened native drag check to assert actual laid-out tab positions, not only
+  model order. Initial layout/scroll had to settle before injecting coordinates;
+  targeted rerun passed and inspected section-tabs.png shows Second, Third, First
+  with First still selected. No production data was used by instrumentation.
+- Installed successfully on physical tablet R52NB0BKGZK with replacement and opened
+  the app. Existing app data retained. Feel/pen gesture validation awaits user feedback.
