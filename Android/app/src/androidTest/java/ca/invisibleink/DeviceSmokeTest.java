@@ -113,7 +113,7 @@ public class DeviceSmokeTest {
         return null;
     }
     private void fingerChord(InkView paper,int count) {
-        long time=SystemClock.uptimeMillis()+250;
+        long time=SystemClock.uptimeMillis()+600;
         for(int n=1;n<=count;n++)fingerEvent(paper,n==1?0:5|((n-1)<<8),n,time+n*20);
         for(int n=count;n>1;n--)fingerEvent(paper,6|((n-1)<<8),n,time+100+(count-n)*20);
         fingerEvent(paper,1,1,time+180);

@@ -166,6 +166,13 @@ public final class InkView extends View {
         activeBitmap = newBitmap(); activeCanvas = canvas(activeBitmap);
         currentGroup = null; restore();
     }
+    @Override protected void onVisibilityChanged(View changedView,int visibility) {
+        super.onVisibilityChanged(changedView,visibility);
+        if(visibility!=VISIBLE&&fingerTaps!=null)fingerTaps.penLeft(SystemClock.uptimeMillis());
+    }
+    @Override public boolean onHoverEvent(MotionEvent event) {
+        fingerTaps.hover(event);return super.onHoverEvent(event);
+    }
     @Override public boolean onTouchEvent(MotionEvent event) {
         int history=fingerTaps.accept(event,pointer!=-1);
         if(history!=0&&listener!=null){listener.history(history==3);return true;}

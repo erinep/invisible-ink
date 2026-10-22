@@ -128,3 +128,5 @@ The notebook picker is a shelf of coloured covers with bookmarks, page counts an
 On the Freehand paper, two-finger tap undoes and three-finger tap redoes. Short stationary finger-only taps count; drags, cancelled sequences, large contacts and touches during/recently after pen input do not. Toolbar history controls remain available.
 
 Timing includes Show Freehand preview, remembered on this tablet. The preview keeps a fixed height and softly fades recognition updates rather than moving the writing surface as text grows. Hide it there for an uninterrupted page.
+
+Finger history taps are blocked while the pen hovers over the paper and for about half a second after pen contact/hover ends. Lift the pen clear, then tap fingers together briefly. Broad or closely clustered contacts, motion, rolled/slow releases and Android-cancelled touches are rejected. The toolbar Undo/Redo buttons remain immediate.

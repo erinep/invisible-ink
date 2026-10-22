@@ -463,3 +463,16 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   Inspected notebook-shelf.png and right-chevron-preview.png. Physical gesture feel
   remains for user feedback; instrumentation ran only on emulator-5580.
 - Installed successfully on R52NB0BKGZK and opened with existing data retained. Windows app and export/sync features unchanged.
+
+
+### October 21 — more conservative palm rejection for history gestures
+- User reported occasional palm-triggered undo. Added actual stylus/eraser hover
+  tracking and a 450ms contact/hover exit guard. Hiding the ink view releases stale
+  proximity state while retaining the quiet period; mixed/resting contact sequences
+  stay invalid until lifted and restarted.
+- Tightened travel to 8dp, contact major axis to 22dp, separation to at least 16dp,
+  chord assembly to 100ms, whole tap to 280ms, release spread to 90ms, and minimum
+  full-chord overlap to 30ms. Android FLAG_CANCELED also rejects the entire chord.
+- Build/lint and 59 JVM checks passed, including hover/cooldown, broad/clustered/
+  cancelled contacts, movement, pen overlap and deliberate two/three-finger taps.
+- Focused native ink/history/recreation check passed (1 test) on emulator-5580; full native suite not repeated for this change. Installed on R52NB0BKGZK successfully with writing retained. Actual Samsung/Staedtler palm rejection still requires user testing; no flawless/physical validation claim.
