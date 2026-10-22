@@ -42,7 +42,7 @@ public final class NotebookStore {
         for (Notebook.Book book : notebook.books) {
             JSONObject b = new JSONObject().put("id", book.id).put("title", book.title)
                     .put("selectedSection", book.selectedSection).put("idle", book.idleMillis)
-                    .put("fade", book.fadeMillis).put("manual", book.manual);
+                    .put("fade", book.fadeMillis).put("manual", book.manual).put("trashed",book.trashed);
             books.put(b); JSONArray sections = new JSONArray(); b.put("sections", sections);
             for (Notebook.Section section : book.sections) {
                 JSONObject s = new JSONObject().put("id", section.id).put("title", section.title)
@@ -82,7 +82,7 @@ public final class NotebookStore {
             book.selectedSection = b.getString("selectedSection");
             book.idleMillis = Math.max(0, Math.min(5000, b.getLong("idle")));
             book.fadeMillis = Math.max(0, Math.min(5000, b.getLong("fade")));
-            book.manual = b.getBoolean("manual"); result.books.add(book);
+            book.manual = b.getBoolean("manual");book.trashed=b.optBoolean("trashed",false); result.books.add(book);
             JSONArray sections = b.getJSONArray("sections");
             java.util.Set<String> sectionIds = new java.util.HashSet<>();
             for (int si = 0; si < sections.length(); si++) {

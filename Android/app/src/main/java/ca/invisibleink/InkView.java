@@ -19,6 +19,7 @@ public final class InkView extends View {
         void completed(String groupId, Notebook.Stroke stroke);
         void settled();
         void eraser();
+        default void history(boolean redo) { }
         default boolean canFade() { return true; }
     }
     private static final class Layer {
@@ -31,6 +32,7 @@ public final class InkView extends View {
         final List<String> groupIds = new ArrayList<>();
         Layer(String id) { this.id = id; }
     }
+    private final FingerTapGesture fingerTaps;
     private final List<Layer> layers = new ArrayList<>();
     private List<Notebook.Point> active;
     private int pointer = -1;
@@ -56,8 +58,8 @@ public final class InkView extends View {
 
     public InkView(Context context) {
         super(context);
-        density = getResources().getDisplayMetrics().density;
-        setContentDescription("Handwriting paper. Write with your digital pen; fingers do not draw.");
+        density = getResources().getDisplayMetrics().density;fingerTaps=new FingerTapGesture(density);
+        setContentDescription("Handwriting paper. Write with your digital pen; fingers do not draw. Two-finger tap undoes; three-finger tap redoes.");
         InkPalette colors = new InkPalette(InkPalette.dark(context));
         setBackgroundColor(colors.paper);
         defaultInkColor=colors.text;
@@ -65,7 +67,7 @@ public final class InkView extends View {
         ruling.setColor(colors.line);
     }
     public void bind(Notebook.Section value, Listener callback) {
-        finishPartial(); removeCallbacks(settle); clearLayers();
+        fingerTaps.reset();finishPartial(); removeCallbacks(settle); clearLayers();
         section = value; listener = callback; currentGroup = null;
         restore(); invalidate();
     }
@@ -165,6 +167,8 @@ public final class InkView extends View {
         currentGroup = null; restore();
     }
     @Override public boolean onTouchEvent(MotionEvent event) {
+        int history=fingerTaps.accept(event,pointer!=-1);
+        if(history!=0&&listener!=null){listener.history(history==3);return true;}
         if (activeBitmap == null || getWidth() == 0 || getHeight() == 0) return true;
         int action = event.getActionMasked(), index = event.getActionIndex();
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {

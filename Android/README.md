@@ -28,7 +28,7 @@ tests reset their test library and must not be run on a tablet containing real w
 Create a named book from the library. Its optional first-page name defaults to
 First page. Existing books, including untitled ones, are preserved.
 
-Freehand provides the pen surface and a short excerpt of preceding text with inline paragraph marks. The preview has no cursor marker or following text; it disappears when nothing precedes the insertion point. Preview paragraph marks are not part of stored text.
+Freehand provides the pen surface and a short excerpt of preceding text with inline paragraph marks. The preview has no cursor marker or following text; its fixed-height space keeps recognition updates from shifting the writing surface. Preview paragraph marks are not part of stored text.
 A real switch between Freehand and Type labels changes modes. Type shows full editable prose: select a location or fix words there, then return
 to Freehand to continue at that cursor. The Android Mix mode has been removed.
 
@@ -121,4 +121,10 @@ The bottom bar now uses accessible icon buttons (long press for labels). The clo
 
 Type mode uses double-spaced serif text and manuscript margins, without visible timestamps. Stored writing timestamps are retained. Freehand keeps the excerpt and pen surface.
 
-Use the centred down-chevron above the controls to collapse them and close any adjustment panel. The compact strip retains Freehand / Type and an up-chevron to restore controls. Manual settle retains its action and warning. Collapse state survives page changes and rotation; save errors remain visible.
+Use the right-hand chevron in the controls to collapse them and close any adjustment panel. It stays in the same position when collapsed. The compact strip retains Freehand / Type and an up-chevron to restore controls. Manual settle retains its action and warning. Collapse state survives page changes and rotation; save errors remain visible.
+
+The notebook picker is a shelf of coloured covers with bookmarks, page counts and a current-notebook marker. Tap a cover to open it; long press for Rename/Delete. Delete moves the whole notebook into recoverable Notebook trash, including its ink and pages.
+
+On the Freehand paper, two-finger tap undoes and three-finger tap redoes. Short stationary finger-only taps count; drags, cancelled sequences, large contacts and touches during/recently after pen input do not. Toolbar history controls remain available.
+
+Timing includes Show Freehand preview, remembered on this tablet. The preview keeps a fixed height and softly fades recognition updates rather than moving the writing surface as text grows. Hide it there for an uninterrupted page.

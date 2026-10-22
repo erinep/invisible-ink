@@ -4,6 +4,13 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class TabletFeaturesTest {
+    @Test public void notebookTrashRoundTripsWithoutLosingPagesOrSelectingDeletedBook() throws Exception {
+        Notebook library=new Notebook();Notebook.Book removed=library.selected();removed.selected().text="Keep my words";removed.trashed=true;
+        Notebook.Book active=new Notebook.Book();active.title="Still writing";library.books.add(active);
+        Notebook restored=NotebookStore.decode(NotebookStore.encode(library));
+        assertTrue(restored.books.get(0).trashed);assertEquals("Keep my words",restored.books.get(0).selected().text);
+        assertEquals(active.id,restored.selected().id);assertTrue(restored.copy().books.get(0).trashed);
+    }
     @Test public void dragDropMovesAcrossSectionsWithoutChangingTrashSelectionOrInk() {
         Notebook.Book book=new Notebook.Book(); Notebook.Section a=book.selected();
         Notebook.Section trash=new Notebook.Section(); trash.trashed=true; book.sections.add(trash);

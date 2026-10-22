@@ -53,9 +53,9 @@ public final class MainActivity extends Activity {
     private android.widget.Switch modeToggle;
     private TextView writeModeLabel, readModeLabel;
     private final List<View> writeControls=new ArrayList<>();
-    private LinearLayout adjustmentTray,collapseHandle;
+    private LinearLayout adjustmentTray;
     private Button expandControls;
-    private boolean controlsCollapsed;
+    private boolean controlsCollapsed, animatePreview;
     private final List<View> secondaryControls=new ArrayList<>();
     private Button settleControl;
     private TextView manualWarning;
@@ -87,7 +87,7 @@ public final class MainActivity extends Activity {
             TextView error = label(app.loadError, 20); error.setPadding(dp(24), dp(24), dp(24), dp(24));
             setContentView(error); return;
         }
-        app.listener = this::refresh;
+        app.listener = () -> {animatePreview=true;try{refresh();}finally{animatePreview=false;}};
         if (libraryScreen) showLibrary(); else showBook();
     }
     private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
@@ -117,7 +117,7 @@ public final class MainActivity extends Activity {
         if (ink != null) { ink.finishPartial(); ink.seal(); }
         handler.removeCallbacks(autoRecognize);
         clearDropMarker(null);
-        modeToggle = null;collapseHandle=null;expandControls=null;secondaryControls.clear(); settleControl=null;manualWarning=null; adjustmentTray=null; adjustment=""; writeControls.clear(); sectionTabs = null; tabScroll = null;
+        modeToggle = null;expandControls=null;secondaryControls.clear(); settleControl=null;manualWarning=null; adjustmentTray=null; adjustment=""; writeControls.clear(); sectionTabs = null; tabScroll = null;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(colors.desk); root.setPadding(dp(12), dp(8), dp(12), dp(8));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -137,17 +137,67 @@ public final class MainActivity extends Activity {
     }
     private void showLibrary() {
         base(); libraryScreen = true;
-        root.addView(label("Invisible Ink", 30));
-        root.addView(label("Your private writing library", 16));
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout books = new LinearLayout(this); books.setOrientation(LinearLayout.VERTICAL);
-        for (Notebook.Book item : app.library.books)
-            books.addView(button(item.title, () -> { app.library.selectedBook = item.id; app.save(); showBook(); }));
-        scroll.addView(books); root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        if (app.library.books.isEmpty()) books.addView(label("Create a book to start writing.", 20));
-        root.addView(button("+ New book", this::newBook));
-        root.addView(button(InkPalette.dark(this) ? "Light mode" : "Dark mode", this::toggleDark));
+        LinearLayout title=row();TextView brand=label("Your notebooks",30);brand.setTypeface(Typeface.SERIF,Typeface.BOLD);
+        title.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        title.addView(button(InkPalette.dark(this)?"Light mode":"Dark mode",this::toggleDark));root.addView(title);
+        TextView invitation=label("Choose a cover. Find your next sentence.",16);invitation.setPadding(0,dp(8),0,dp(20));root.addView(invitation);
+        ScrollView scroll=new ScrollView(this);LinearLayout shelves=new LinearLayout(this);shelves.setOrientation(LinearLayout.VERTICAL);
+        int columns=Math.max(1,getResources().getConfiguration().screenWidthDp/280),count=0;LinearLayout shelf=null;
+        for(Notebook.Book item:app.library.books)if(!item.trashed) {
+            if(count%columns==0){shelf=row();shelves.addView(shelf,new LinearLayout.LayoutParams(-1,-2));}
+            Button cover=button(item.title,() -> {app.library.selectedBook=item.id;app.save();showBook();});
+            cover.setBackgroundTintList(null);cover.setBackground(new NotebookCover(item));cover.setTextColor(Color.WHITE);
+            cover.setTypeface(Typeface.SERIF,Typeface.BOLD);cover.setTextSize(24);cover.setGravity(Gravity.TOP|Gravity.START);
+            cover.setPadding(dp(32),dp(32),dp(22),dp(54));cover.setMaxLines(4);cover.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            cover.setStateListAnimator(null);cover.setElevation(dp(3));cover.setContentDescription(item.title);
+            cover.setOnLongClickListener(v -> {notebookActions(v,item);return true;});
+            LinearLayout.LayoutParams card=new LinearLayout.LayoutParams(0,dp(220),1);card.setMargins(dp(8),dp(8),dp(8),dp(18));shelf.addView(cover,card);count++;
+        }
+        if(shelf!=null)for(int i=count%columns;i>0&&i<columns;i++)shelf.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
+        if(count==0){TextView empty=label("A fresh notebook is a good place to begin.",22);empty.setTypeface(Typeface.SERIF);shelves.addView(empty);}
+        scroll.addView(shelves);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        root.addView(button("+ New book",this::newBook));
+        if(app.library.books.stream().anyMatch(item -> item.trashed))root.addView(button("Notebook trash",this::restoreNotebook));
+        TextView tip=label("Hold a cover to rename it or move it to trash.",13);tip.setPadding(dp(8),dp(6),0,dp(6));root.addView(tip);
         status = label("", 14); root.addView(status); refresh();
+    }
+    private void notebookActions(View anchor,Notebook.Book item) {
+        LinearLayout actions=row();actions.setPadding(dp(6),dp(4),dp(6),dp(4));
+        android.widget.PopupWindow popup=new android.widget.PopupWindow(actions,dp(104),dp(56),true);
+        android.graphics.drawable.GradientDrawable background=new android.graphics.drawable.GradientDrawable();background.setColor(colors.paper);background.setCornerRadius(dp(10));
+        popup.setBackgroundDrawable(background);popup.setElevation(dp(8));popup.setOutsideTouchable(true);
+        addTool(actions,"Rename notebook","pen",() -> {popup.dismiss();prompt("Notebook name",item.title,value -> {item.title=value;app.save();showLibrary();});},false);
+        addTool(actions,"Delete notebook","delete",() -> {popup.dismiss();new AlertDialog.Builder(this).setTitle("Move notebook to trash?")
+            .setMessage("All pages and ink are kept. Restore this notebook from Notebook trash.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Move to trash",(d,w) -> {
+                item.trashed=true;if(item.id.equals(app.library.selectedBook))app.library.selectedBook="";app.save();showLibrary();
+            }).show();},false);
+        popup.showAsDropDown(anchor,dp(8),-dp(64));
+    }
+    private void restoreNotebook() {
+        List<Notebook.Book> deleted=new ArrayList<>();for(Notebook.Book item:app.library.books)if(item.trashed)deleted.add(item);
+        new AlertDialog.Builder(this).setTitle("Restore a notebook").setItems(deleted.stream().map(item -> item.title).toArray(String[]::new),(d,w) -> {
+            deleted.get(w).trashed=false;app.save();showLibrary();
+        }).setNegativeButton("Cancel",null).show();
+    }
+    private final class NotebookCover extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final Notebook.Book notebook;
+        private final int tint;
+        NotebookCover(Notebook.Book value){notebook=value;int[] palette={0xff526d72,0xff925b50,0xff62608b,0xff54735c,0xff8b7047,0xff4d6688};tint=palette[Math.floorMod(value.id.hashCode(),palette.length)];}
+        @Override public void draw(android.graphics.Canvas canvas){
+            android.graphics.Rect b=getBounds();paint.setColor(tint);canvas.drawRoundRect(b.left,b.top,b.right,b.bottom,dp(8),dp(8),paint);
+            paint.setColor(0x44000000);canvas.drawRect(b.left+dp(12),b.top,b.left+dp(16),b.bottom,paint);
+            paint.setColor(0xffe6c994);float x=b.right-dp(30);android.graphics.Path ribbon=new android.graphics.Path();
+            ribbon.moveTo(x-dp(7),b.top);ribbon.lineTo(x+dp(7),b.top);ribbon.lineTo(x+dp(7),b.top+dp(34));ribbon.lineTo(x,b.top+dp(28));ribbon.lineTo(x-dp(7),b.top+dp(34));ribbon.close();canvas.drawPath(ribbon,paint);
+            paint.setColor(0x99ffffff);paint.setStrokeWidth(dp(1));canvas.drawLine(b.left+dp(32),b.bottom-dp(42),b.right-dp(22),b.bottom-dp(42),paint);
+            paint.setTextSize(dp(12));paint.setTypeface(Typeface.DEFAULT);
+            long pages=notebook.sections.stream().filter(page -> !page.trashed).count();
+            canvas.drawText(notebook.id.equals(app.library.selectedBook)?"YOUR CURRENT NOTEBOOK":pages+(pages==1?" PAGE":" PAGES"),b.left+dp(32),b.bottom-dp(22),paint);
+        }
+        @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}
+        @Override public void setColorFilter(android.graphics.ColorFilter filter){paint.setColorFilter(filter);}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
     }
     private void showBook() {
         base(); libraryScreen = false; book = app.library.selected(); section = book.selected();
@@ -189,7 +239,7 @@ public final class MainActivity extends Activity {
         settings.setOnClickListener(v -> deskMenu());header.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(44)));
         root.addView(header,new LinearLayout.LayoutParams(-1,-2));fillSectionTabs(true);
         excerpt = label("", 16); excerpt.setPadding(dp(12), dp(8), dp(12), dp(8));
-        excerpt.setMaxLines(4); excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        excerpt.setLines(3); excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);
         excerpt.setBackgroundColor(colors.paper); root.addView(excerpt);
         writingArea = new Workspace();
         root.addView(writingArea, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -248,6 +298,7 @@ public final class MainActivity extends Activity {
             }
             public void settled() { /* Recognition has its own minimum pause for whole words. */ }
             public void eraser() { eraseLast(); }
+            public void history(boolean redo) { undo(redo); }
             public boolean canFade() { return !app.unsaved() && app.saveError == null; }
         };
         penWidth=getSharedPreferences("pen",0).getFloat("width",1);
@@ -275,7 +326,7 @@ public final class MainActivity extends Activity {
         secondaryControls.add(addTool(controls,"+ Paragraph","paragraph",this::newParagraph,true));
         secondaryControls.add(addTool(controls,"Timing","time",() -> showAdjustment("Timing"),true));
         secondaryControls.add(addTool(controls,"Pen options","pen",() -> showAdjustment("Pen"),true));
-        expandControls=tabControl("⌃",() -> setControlsCollapsed(false));expandControls.setContentDescription("Expand controls");expandControls.setTooltipText("Expand controls");
+        expandControls=tabControl("⌄",() -> setControlsCollapsed(!controlsCollapsed));expandControls.setContentDescription("Collapse controls");expandControls.setTooltipText("Collapse controls");
         controls.addView(expandControls,new LinearLayout.LayoutParams(dp(48),dp(48)));
         controls.setPadding(dp(4),0,dp(4),0);
         android.graphics.drawable.GradientDrawable bar=new android.graphics.drawable.GradientDrawable();
@@ -285,9 +336,6 @@ public final class MainActivity extends Activity {
         adjustmentTray.setVisibility(View.GONE);root.addView(adjustmentTray,new LinearLayout.LayoutParams(-1,-2));
         manualWarning=label("Auto settle disabled · Tap Settle ink when ready",12);
         manualWarning.setPadding(dp(8),dp(4),dp(8),dp(4));root.addView(manualWarning);
-        collapseHandle=row();collapseHandle.setGravity(Gravity.CENTER);
-        Button collapse=tabControl("⌄",() -> setControlsCollapsed(true));collapse.setContentDescription("Collapse controls");collapse.setTooltipText("Collapse controls");
-        collapseHandle.addView(collapse,new LinearLayout.LayoutParams(dp(96),dp(32)));root.addView(collapseHandle,new LinearLayout.LayoutParams(-1,dp(32)));
         root.addView(controls,new LinearLayout.LayoutParams(-1,dp(52)));
         status=label("",12);status.setPadding(dp(8),dp(4),dp(8),0);root.addView(status);
         applyMode(); refresh();
@@ -320,9 +368,10 @@ public final class MainActivity extends Activity {
         ink.finishPartial();ink.seal();controlsCollapsed=collapsed;if(collapsed)closeAdjustment();updateControlBar();
     }
     private void updateControlBar() {
-        if(collapseHandle==null)return;
-        collapseHandle.setVisibility(controlsCollapsed?View.GONE:View.VISIBLE);
-        expandControls.setVisibility(controlsCollapsed?View.VISIBLE:View.GONE);
+        if(expandControls==null)return;
+        expandControls.setText(controlsCollapsed?"⌃":"⌄");
+        expandControls.setContentDescription(controlsCollapsed?"Expand controls":"Collapse controls");
+        expandControls.setTooltipText(expandControls.getContentDescription());
         for(View control:secondaryControls)control.setVisibility(controlsCollapsed||(writeControls.contains(control)&&!mode.equals("Write"))?View.GONE:View.VISIBLE);
         if(status!=null)status.setVisibility(controlsCollapsed&&app.saveError==null?View.GONE:View.VISIBLE);
     }
@@ -348,6 +397,10 @@ public final class MainActivity extends Activity {
         if(kind.equals("Timing")) {
             CheckBox manual=new CheckBox(this);manual.setText("Manual settle");manual.setTextColor(colors.text);manual.setChecked(book.manual);
             manual.setOnCheckedChangeListener((v,checked) -> setManual(checked));adjustmentTray.addView(manual);
+            CheckBox preview=new CheckBox(this);preview.setText("Show Freehand preview");preview.setTextColor(colors.text);
+            preview.setChecked(getSharedPreferences("writing",0).getBoolean("preview",true));
+            preview.setOnCheckedChangeListener((v,checked) -> {getSharedPreferences("writing",0).edit().putBoolean("preview",checked).apply();updateExcerpt();});
+            adjustmentTray.addView(preview);
             inlineTimer("Idle delay",true);inlineTimer("Fade duration",false);
         } else {
             LinearLayout widths=row();String[] names={"Thin","Medium","Thick"};float[] values={.55f,1,1.65f};
@@ -445,8 +498,18 @@ public final class MainActivity extends Activity {
     }
     private void updateExcerpt() {
         if (excerpt != null && section != null) {
-            String preview=TextExcerpt.around(section.text,section.caret);excerpt.setText(preview);
-            excerpt.setVisibility(mode.equals("Write")&&!preview.isEmpty()?View.VISIBLE:View.GONE);
+            String preview=TextExcerpt.around(section.text,section.caret);
+            boolean visible=mode.equals("Write")&&getSharedPreferences("writing",0).getBoolean("preview",true);
+            excerpt.setVisibility(visible?View.VISIBLE:View.GONE);
+            TextView target=excerpt;target.animate().cancel();
+            if(preview.contentEquals(target.getText())){target.setAlpha(1);return;}
+            if(visible&&animatePreview&&target.getText().length()>0){
+                target.animate().alpha(.35f).setDuration(100).withEndAction(() -> {
+                    if(excerpt!=target||isDestroyed())return;
+                    target.setText(preview);target.animate().alpha(1).setDuration(160).start();
+                }).start();
+            }else{target.setAlpha(1);target.setText(preview);}
+
         }
     }
     private void newParagraph() {

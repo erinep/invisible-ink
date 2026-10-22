@@ -145,7 +145,7 @@ public final class Notebook {
     public static final class Book {
         public String id = Notebook.id(), title = "Untitled book", selectedSection = "";
         public long idleMillis = 3000, fadeMillis = 300;
-        public boolean manual;
+        public boolean manual, trashed;
         public final List<Section> sections = new ArrayList<>();
         public boolean moveSection(String id, int direction) {
             int from = -1;
@@ -178,7 +178,7 @@ public final class Notebook {
         public Book copy() {
             Book result = new Book(); result.id = id; result.title = title;
             result.selectedSection = selectedSection; result.idleMillis = idleMillis;
-            result.fadeMillis = fadeMillis; result.manual = manual;
+            result.fadeMillis = fadeMillis; result.manual = manual;result.trashed=trashed;
             for (Section section : sections) result.sections.add(section.copy());
             return result;
         }
@@ -198,9 +198,8 @@ public final class Notebook {
         return result;
     }
     public Book selected() {
-        for (Book book : books) if (book.id.equals(selectedBook)) return book;
-        if (books.isEmpty()) { Book book = new Book(); book.selected(); books.add(book); }
-        selectedBook = books.get(0).id;
-        return books.get(0);
+        for (Book book : books) if (!book.trashed && book.id.equals(selectedBook)) return book;
+        for(Book book:books)if(!book.trashed){selectedBook=book.id;return book;}
+        Book book=new Book();book.selected();books.add(book);selectedBook=book.id;return book;
     }
 }

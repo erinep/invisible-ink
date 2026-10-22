@@ -441,3 +441,25 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   existing preview paragraph marks and no synthetic cursor or following text.
   Empty preceding context hides the preview; stored prose/anchors are unchanged.
 - Build/lint and 52 JVM checks passed. Full isolated emulator suite OK (13 tests), including collapse across recreation, Manual action retention, expansion, ink recovery, sidebar gestures and keyboard layout. Inspected collapsed-controls.png and preceding-preview.png. Installed successfully on R52NB0BKGZK and opened with data retained; physical pen feel not claimed.
+
+
+### October 21 — anchored controls, finger history, notebook shelf and calmer preview
+- Chevron stays at the right of the bottom bar in expanded/collapsed states.
+  Timing adds a persisted Show Freehand preview option. Preview uses a stable
+  three-line area and short recognition-update fade; direct editing feedback stays
+  immediate. Hiding removes that area; pending animations cancel on new context.
+- Finger-only short stationary two/three-touch chords undo/redo on ink paper.
+  Rejects pen-mixed/recent-pen input, large contacts, motion/history samples, holds,
+  cancellation, fourth fingers and lifting/readding. Rebinding resets the finger gesture tracker.
+  Stylus drawing remains pressure sensitive and finger strokes never create ink.
+- Replaced library button list with responsive coloured notebook covers, spine,
+  bookmark, page count and current-book indicator. Long press Rename/Delete popup.
+  Delete confirms and moves whole notebook to durable recoverable trash; restore
+  is available from the picker. New optional book trash metadata defaults false
+  for existing files, survives copies, and selection skips trashed books.
+- Build/lint and 56 JVM tests passed; full isolated native suite OK (14 tests),
+  including finger undo/redo with stored stroke appearance, notebook rename/trash/
+  restore/reload, preview preference recreation, collapse, page drag and keyboards.
+  Inspected notebook-shelf.png and right-chevron-preview.png. Physical gesture feel
+  remains for user feedback; instrumentation ran only on emulator-5580.
+- Installed successfully on R52NB0BKGZK and opened with existing data retained. Windows app and export/sync features unchanged.

@@ -112,6 +112,18 @@ public class DeviceSmokeTest {
         } while(SystemClock.uptimeMillis()<end);
         return null;
     }
+    private void fingerChord(InkView paper,int count) {
+        long time=SystemClock.uptimeMillis()+250;
+        for(int n=1;n<=count;n++)fingerEvent(paper,n==1?0:5|((n-1)<<8),n,time+n*20);
+        for(int n=count;n>1;n--)fingerEvent(paper,6|((n-1)<<8),n,time+100+(count-n)*20);
+        fingerEvent(paper,1,1,time+180);
+    }
+    private void fingerEvent(InkView paper,int action,int count,long time){
+        MotionEvent.PointerProperties[] props=new MotionEvent.PointerProperties[count];MotionEvent.PointerCoords[] coords=new MotionEvent.PointerCoords[count];
+        for(int i=0;i<count;i++){props[i]=new MotionEvent.PointerProperties();props[i].id=i;props[i].toolType=MotionEvent.TOOL_TYPE_FINGER;coords[i]=new MotionEvent.PointerCoords();coords[i].x=60+i*50;coords[i].y=100;coords[i].pressure=.5f;}
+        MotionEvent event=MotionEvent.obtain(time-200,time,action,count,props,coords,0,0,1,1,0,0,InputDevice.SOURCE_TOUCHSCREEN,0);
+        try{paper.onTouchEvent(event);}finally{event.recycle();}
+    }
     private void click(String label) {
         android.view.accessibility.AccessibilityNodeInfo target=node(label); assertNotNull(label,target);
         assertTrue("Click failed: "+label,target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK));
@@ -240,6 +252,31 @@ public class DeviceSmokeTest {
         await(() -> !app().unsaved(),10000);
         assertEquals(first[0].id,new NotebookStore(app().getFilesDir()).read().selected().sections.get(2).id);
     }
+    @Test public void notebookCoversRenameTrashRestoreAndPreviewPreference() throws Exception {
+        String name="Field notes";Notebook.Book[] chosen={null};
+        main(() -> {
+            app().library.books.clear();
+            for(String title:new String[]{name,"Small observations","The next chapter"}){
+                Notebook.Book book=new Notebook.Book();book.title=title;book.selected().text="A place for the next idea.";book.selected().caret=book.selected().text.length();
+                app().library.books.add(book);if(chosen[0]==null)chosen[0]=book;
+            }
+            app().library.selectedBook=chosen[0].id;app().save();
+        });
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(300);
+            Bitmap shelf=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"notebook-shelf.png"))){assertTrue(shelf.compress(Bitmap.CompressFormat.PNG,100,stream));}shelf.recycle();
+            click(name);click("Timing");click("Show Freehand preview");scenario.recreate();
+            scenario.onActivity(activity -> assertEquals(View.GONE,textContaining(activity.getWindow().getDecorView(),"A place for the next idea.").getVisibility()));
+            click("Timing");click("Show Freehand preview");click("Close writing controls");click("Back to notebooks");
+            assertTrue(node(name).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK));
+            click("Rename notebook");enter("Name","Field notes, revised");click("Save");
+            assertTrue(node("Field notes, revised").performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK));
+            click("Delete notebook");click("Move to trash");main(() -> {assertTrue(chosen[0].trashed);assertEquals("A place for the next idea.",chosen[0].selected().text);});
+            click("Notebook trash");click("Field notes, revised");assertNotNull(node("Field notes, revised"));main(() -> assertFalse(chosen[0].trashed));
+        }
+        await(() -> !app().unsaved(),10000);assertFalse(new NotebookStore(app().getFilesDir()).read().books.get(0).trashed);
+    }
     @Test public void pageLongPressActionsAndAlwaysVisibleBackPreserveWriting() throws Exception {
         String name="Page actions "+Notebook.id();Notebook.Section[] first={null};
         main(() -> {
@@ -292,7 +329,7 @@ public class DeviceSmokeTest {
                 InkView paper=ink(root);pen(paper,MotionEvent.ACTION_DOWN,30,.3f);pen(paper,MotionEvent.ACTION_UP,60,.8f);
                 assertEquals(1,section[0].pending.size());Notebook.Stroke drawn=section[0].pending.get(0).strokes.get(0);
                 assertEquals(1.65f,drawn.width,.001f);assertEquals(0xff446ab3,drawn.color);
-                button(root,"Undo").performClick();assertTrue(section[0].pending.isEmpty());button(root,"Redo").performClick();
+                fingerChord(paper,2);assertTrue(section[0].pending.isEmpty());fingerChord(paper,3);assertFalse(section[0].pending.isEmpty());
                 button(root,"+ Paragraph").performClick();button(root,"Undo").performClick();
                 mode(root,"Read");assertEquals(View.GONE,button(root,"Pen options").getVisibility());
                 assertTrue(editor(root).getText().getSpans(0,4,android.text.style.StyleSpan.class).length>0);
