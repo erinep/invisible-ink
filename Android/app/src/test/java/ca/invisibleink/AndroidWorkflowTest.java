@@ -347,6 +347,9 @@ public class AndroidWorkflowTest {
         android.widget.TextView excerpt = ReflectionHelpers.getField(controller.get(), "excerpt");
         assertTrue(excerpt.getText().toString().contains("A quiet sentence."));
         assertEquals(View.VISIBLE, excerpt.getVisibility());
+        android.widget.TextView status=ReflectionHelpers.getField(controller.get(),"status");assertEquals(View.GONE,status.getVisibility());
+        app().saveError="Disk error";app().changed();assertEquals(View.VISIBLE,status.getVisibility());
+        app().saveError=null;app().changed();assertEquals(View.GONE,status.getVisibility());
         section.text+=" Another thought.";section.caret=section.text.length();app().changed();
         assertTrue(excerpt.getText().toString().contains("Another thought."));assertEquals(1f,excerpt.getAlpha(),.001f);
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(120));assertEquals(1f,excerpt.getAlpha(),.001f);

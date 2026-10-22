@@ -34,7 +34,7 @@ public final class MainActivity extends Activity {
     private InkView ink;
     private InkView.Listener inkListener;
     private CursorEditor editor;
-    private TextView status, heading, dates;
+    private TextView status, heading, dates, settingsStatus;
     private TextView excerpt;
     private InkPalette colors;
     private LinearLayout root;
@@ -375,7 +375,7 @@ public final class MainActivity extends Activity {
         expandControls.setContentDescription(controlsCollapsed?"Expand controls":"Collapse controls");
         expandControls.setTooltipText(expandControls.getContentDescription());
         for(View control:secondaryControls)control.setVisibility(controlsCollapsed||(writeControls.contains(control)&&!mode.equals("Write"))?View.GONE:View.VISIBLE);
-        if(status!=null)status.setVisibility(controlsCollapsed&&app.saveError==null?View.GONE:View.VISIBLE);
+        if(status!=null)status.setVisibility(app.saveError==null?View.GONE:View.VISIBLE);
     }
     private Button addTool(LinearLayout row,String name,String icon,Runnable action,boolean writeOnly) {
         Button control=button("",action);control.setContentDescription(name);control.setTooltipText(name.equals("+ Paragraph")?"New paragraph":name);
@@ -476,10 +476,9 @@ public final class MainActivity extends Activity {
     }
     private void refresh() {
         if (isDestroyed() || status == null) return;
-        String saving = app.saveError != null ? app.saveError : app.unsaved() ? "Saving…" : "Saved on this tablet";
-        String pending = section != null && !libraryScreen ? getResources().getQuantityString(
-                R.plurals.pending_status, section.pending.size(), section.pending.size()) : "";
-        status.setText(getString(R.string.desk_status, saving, app.recognitionStatus, pending));
+        status.setText(app.saveError==null?"":"Writing could not be saved. Open Settings to retry.");
+        status.setVisibility(app.saveError==null?View.GONE:View.VISIBLE);
+        if(settingsStatus!=null)settingsStatus.setText(statusDetails());
         updateControlBar();
         if (libraryScreen || editor == null) return;
         heading.setText(section.title.isEmpty() ? "Untitled page" : section.title);
@@ -909,14 +908,21 @@ public final class MainActivity extends Activity {
                     trashed.get(i).trashed = false; app.save(); showBook();
                 }).setNegativeButton("Close", null).show();
     }
+    private String statusDetails() {
+        String saving=app.saveError!=null?app.saveError:app.unsaved()?"Saving…":"Saved on this tablet";
+        String pending=section!=null&&!libraryScreen?getResources().getQuantityString(R.plurals.pending_status,section.pending.size(),section.pending.size()):"";
+        return getString(R.string.desk_status,saving,app.recognitionStatus,pending);
+    }
     private void settings() {
         LinearLayout settings = new LinearLayout(this); settings.setOrientation(LinearLayout.VERTICAL);
         settings.setPadding(dp(20), dp(4), dp(20), dp(8));
         settings.addView(button(InkPalette.dark(this) ? "Light mode" : "Dark mode", this::toggleDark));
+        TextView details=label(statusDetails(),14);details.setPadding(0,dp(8),0,dp(12));settingsStatus=details;settings.addView(details);
         settings.addView(label("English recognition runs on this tablet after a one-time model download. Handwriting is retained if recognition fails.", 14));
         settings.addView(button(app.ready ? "English model installed" : "Download English model", app::downloadModel));
         settings.addView(button("Retry saving", app::save));
-        new AlertDialog.Builder(this).setTitle("Writing settings").setView(settings).setPositiveButton("Done", null).show();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Writing settings").setView(settings).setPositiveButton("Done",null).create();
+        dialog.setOnDismissListener(d -> {if(settingsStatus==details)settingsStatus=null;});dialog.show();
     }
     private void slider(LinearLayout parent, String name, long value, java.util.function.LongConsumer changed) {
         TextView label = label(String.format(Locale.CANADA, "%s: %.1f s", name, value / 1000.0), 16);

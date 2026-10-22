@@ -136,3 +136,5 @@ Notebook covers use a compact responsive grid; the toolbar chevron is a rounded 
 Recognition commits text independently of the visible raster: recognized ink finishes its configured fade rather than vanishing when recognition returns. Manual Settle ink also fades after successful recognition and saving.
 
 Preview text updates in place at full opacity; its former dim/fade animation has been removed. Handwriting ink fading is separate.
+
+Routine save/recognition/pending-ink status is shown in Writing settings rather than below the page or notebook shelf. A save failure still raises a brief visible warning, with details and Retry saving in Settings.

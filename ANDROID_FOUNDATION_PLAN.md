@@ -510,3 +510,13 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   Added a regression assertion covering immediate and delayed opacity after model
   notifications. No ink-raster fade or notebook data changes.
 - Build/lint and 60 JVM checks passed, including preview opacity regression. Native instrumentation not repeated for animation removal. Installed successfully on R52NB0BKGZK with writing/timer settings retained.
+
+
+### October 21 — remove routine status footer
+- Removed normal save/recognition/pending-group footer text from desk and library.
+  Writing settings now contains live status details. A save failure alone shows a
+  short warning directing to Settings; detailed error/retry remain available there.
+  Settings details update with model/save notifications and detach on dismissal.
+- Build/lint and 60 JVM checks passed, including hidden healthy status, visible
+  failure and dismissal after recovery. Native suite not rerun for status relocation.
+- Installed successfully on R52NB0BKGZK and opened with writing retained.
