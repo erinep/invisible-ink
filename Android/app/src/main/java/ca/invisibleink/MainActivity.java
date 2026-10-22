@@ -142,16 +142,16 @@ public final class MainActivity extends Activity {
         title.addView(button(InkPalette.dark(this)?"Light mode":"Dark mode",this::toggleDark));root.addView(title);
         TextView invitation=label("Choose a cover. Find your next sentence.",16);invitation.setPadding(0,dp(8),0,dp(20));root.addView(invitation);
         ScrollView scroll=new ScrollView(this);LinearLayout shelves=new LinearLayout(this);shelves.setOrientation(LinearLayout.VERTICAL);
-        int columns=Math.max(1,getResources().getConfiguration().screenWidthDp/280),count=0;LinearLayout shelf=null;
+        int columns=Math.max(1,getResources().getConfiguration().screenWidthDp/200),count=0;LinearLayout shelf=null;
         for(Notebook.Book item:app.library.books)if(!item.trashed) {
             if(count%columns==0){shelf=row();shelves.addView(shelf,new LinearLayout.LayoutParams(-1,-2));}
             Button cover=button(item.title,() -> {app.library.selectedBook=item.id;app.save();showBook();});
             cover.setBackgroundTintList(null);cover.setBackground(new NotebookCover(item));cover.setTextColor(Color.WHITE);
-            cover.setTypeface(Typeface.SERIF,Typeface.BOLD);cover.setTextSize(24);cover.setGravity(Gravity.TOP|Gravity.START);
-            cover.setPadding(dp(32),dp(32),dp(22),dp(54));cover.setMaxLines(4);cover.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            cover.setTypeface(Typeface.SERIF,Typeface.BOLD);cover.setTextSize(20);cover.setGravity(Gravity.TOP|Gravity.START);
+            cover.setPadding(dp(24),dp(24),dp(16),dp(44));cover.setMaxLines(4);cover.setEllipsize(android.text.TextUtils.TruncateAt.END);
             cover.setStateListAnimator(null);cover.setElevation(dp(3));cover.setContentDescription(item.title);
             cover.setOnLongClickListener(v -> {notebookActions(v,item);return true;});
-            LinearLayout.LayoutParams card=new LinearLayout.LayoutParams(0,dp(220),1);card.setMargins(dp(8),dp(8),dp(8),dp(18));shelf.addView(cover,card);count++;
+            LinearLayout.LayoutParams card=new LinearLayout.LayoutParams(0,dp(176),1);card.setMargins(dp(8),dp(8),dp(8),dp(18));shelf.addView(cover,card);count++;
         }
         if(shelf!=null)for(int i=count%columns;i>0&&i<columns;i++)shelf.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         if(count==0){TextView empty=label("A fresh notebook is a good place to begin.",22);empty.setTypeface(Typeface.SERIF);shelves.addView(empty);}
@@ -193,7 +193,7 @@ public final class MainActivity extends Activity {
             paint.setColor(0x99ffffff);paint.setStrokeWidth(dp(1));canvas.drawLine(b.left+dp(32),b.bottom-dp(42),b.right-dp(22),b.bottom-dp(42),paint);
             paint.setTextSize(dp(12));paint.setTypeface(Typeface.DEFAULT);
             long pages=notebook.sections.stream().filter(page -> !page.trashed).count();
-            canvas.drawText(notebook.id.equals(app.library.selectedBook)?"YOUR CURRENT NOTEBOOK":pages+(pages==1?" PAGE":" PAGES"),b.left+dp(32),b.bottom-dp(22),paint);
+            canvas.drawText(notebook.id.equals(app.library.selectedBook)?"CURRENT":pages+(pages==1?" PAGE":" PAGES"),b.left+dp(32),b.bottom-dp(22),paint);
         }
         @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}
         @Override public void setColorFilter(android.graphics.ColorFilter filter){paint.setColorFilter(filter);}
@@ -326,7 +326,7 @@ public final class MainActivity extends Activity {
         secondaryControls.add(addTool(controls,"+ Paragraph","paragraph",this::newParagraph,true));
         secondaryControls.add(addTool(controls,"Timing","time",() -> showAdjustment("Timing"),true));
         secondaryControls.add(addTool(controls,"Pen options","pen",() -> showAdjustment("Pen"),true));
-        expandControls=tabControl("⌄",() -> setControlsCollapsed(!controlsCollapsed));expandControls.setContentDescription("Collapse controls");expandControls.setTooltipText("Collapse controls");
+        expandControls=tabControl("",() -> setControlsCollapsed(!controlsCollapsed));expandControls.setContentDescription("Collapse controls");expandControls.setTooltipText("Collapse controls");
         controls.addView(expandControls,new LinearLayout.LayoutParams(dp(48),dp(48)));
         controls.setPadding(dp(4),0,dp(4),0);
         android.graphics.drawable.GradientDrawable bar=new android.graphics.drawable.GradientDrawable();
@@ -369,7 +369,9 @@ public final class MainActivity extends Activity {
     }
     private void updateControlBar() {
         if(expandControls==null)return;
-        expandControls.setText(controlsCollapsed?"⌃":"⌄");
+        android.graphics.drawable.Drawable chevron=getDrawable(controlsCollapsed?R.drawable.ic_chevron_up:R.drawable.ic_chevron_down).mutate();
+        chevron.setTint(colors.text);chevron.setBounds(0,0,dp(24),dp(24));
+        expandControls.setCompoundDrawables(chevron,null,null,null);expandControls.setPadding(dp(12),dp(12),dp(12),dp(12));
         expandControls.setContentDescription(controlsCollapsed?"Expand controls":"Collapse controls");
         expandControls.setTooltipText(expandControls.getContentDescription());
         for(View control:secondaryControls)control.setVisibility(controlsCollapsed||(writeControls.contains(control)&&!mode.equals("Write"))?View.GONE:View.VISIBLE);

@@ -476,3 +476,12 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
 - Build/lint and 59 JVM checks passed, including hover/cooldown, broad/clustered/
   cancelled contacts, movement, pen overlap and deliberate two/three-finger taps.
 - Focused native ink/history/recreation check passed (1 test) on emulator-5580; full native suite not repeated for this change. Installed on R52NB0BKGZK successfully with writing retained. Actual Samsung/Staedtler palm rejection still requires user testing; no flawless/physical validation claim.
+
+
+### October 21 — cleaner chevron and smaller notebook covers
+- Replaced text chevrons with rounded-stroke vector icons in the same right-hand
+  touch target. Reduced cover height from 220dp to 176dp, title size from 24sp to
+  20sp, and grid target width from 280dp to 200dp. Current-book label shortened to
+  CURRENT to fit compact covers; title wrapping and long-press actions retained.
+- Build/lint and 59 JVM checks passed.
+- Focused native notebook picker/actions/preference check passed (1 test). Inspected smaller-notebook-shelf.png; full native suite not repeated for this presentation change. Installed on R52NB0BKGZK successfully with writing retained.

@@ -130,3 +130,5 @@ On the Freehand paper, two-finger tap undoes and three-finger tap redoes. Short 
 Timing includes Show Freehand preview, remembered on this tablet. The preview keeps a fixed height and softly fades recognition updates rather than moving the writing surface as text grows. Hide it there for an uninterrupted page.
 
 Finger history taps are blocked while the pen hovers over the paper and for about half a second after pen contact/hover ends. Lift the pen clear, then tap fingers together briefly. Broad or closely clustered contacts, motion, rolled/slow releases and Android-cancelled touches are rejected. The toolbar Undo/Redo buttons remain immediate.
+
+Notebook covers use a compact responsive grid; the toolbar chevron is a rounded vector icon with a fixed touch target.
