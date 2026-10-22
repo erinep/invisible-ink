@@ -501,3 +501,12 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   completed automatic/Manual fades. Full native suite not repeated. Tests ran only
   on emulator-5580; actual tablet fade feel remains for user verification.
 - Installed successfully on R52NB0BKGZK and opened, retaining notebook data and configured timers.
+
+
+### October 21 — remove preview flashing
+- User confirmed ink fade fix, but disliked preview flashing on recognition.
+  Removed the preview dim/fade animation and animation-context listener. Text
+  updates only when changed, at full opacity, in its existing stable-height area.
+  Added a regression assertion covering immediate and delayed opacity after model
+  notifications. No ink-raster fade or notebook data changes.
+- Build/lint and 60 JVM checks passed, including preview opacity regression. Native instrumentation not repeated for animation removal. Installed successfully on R52NB0BKGZK with writing/timer settings retained.

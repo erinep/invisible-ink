@@ -55,7 +55,7 @@ public final class MainActivity extends Activity {
     private final List<View> writeControls=new ArrayList<>();
     private LinearLayout adjustmentTray;
     private Button expandControls;
-    private boolean controlsCollapsed, animatePreview;
+    private boolean controlsCollapsed;
     private final List<View> secondaryControls=new ArrayList<>();
     private Button settleControl;
     private TextView manualWarning;
@@ -87,7 +87,7 @@ public final class MainActivity extends Activity {
             TextView error = label(app.loadError, 20); error.setPadding(dp(24), dp(24), dp(24), dp(24));
             setContentView(error); return;
         }
-        app.listener = () -> {animatePreview=true;try{refresh();}finally{animatePreview=false;}};
+        app.listener = this::refresh;
         if (libraryScreen) showLibrary(); else showBook();
     }
     private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
@@ -503,15 +503,7 @@ public final class MainActivity extends Activity {
             String preview=TextExcerpt.around(section.text,section.caret);
             boolean visible=mode.equals("Write")&&getSharedPreferences("writing",0).getBoolean("preview",true);
             excerpt.setVisibility(visible?View.VISIBLE:View.GONE);
-            TextView target=excerpt;target.animate().cancel();
-            if(preview.contentEquals(target.getText())){target.setAlpha(1);return;}
-            if(visible&&animatePreview&&target.getText().length()>0){
-                target.animate().alpha(.35f).setDuration(100).withEndAction(() -> {
-                    if(excerpt!=target||isDestroyed())return;
-                    target.setText(preview);target.animate().alpha(1).setDuration(160).start();
-                }).start();
-            }else{target.setAlpha(1);target.setText(preview);}
-
+            if(!preview.contentEquals(excerpt.getText()))excerpt.setText(preview);
         }
     }
     private void newParagraph() {
