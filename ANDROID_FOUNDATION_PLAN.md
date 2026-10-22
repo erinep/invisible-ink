@@ -520,3 +520,26 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
 - Build/lint and 60 JVM checks passed, including hidden healthy status, visible
   failure and dismissal after recovery. Native suite not rerun for status relocation.
 - Installed successfully on R52NB0BKGZK and opened with writing retained.
+
+
+### October 21 — fully collapsible, movable controls palette
+- Replaced partial footer collapse with complete palette hiding, including mode
+  switch and Manual controls/warning, per the user's latest request. A separate
+  movable restore handle remains; gear menu can Show/Hide or Dock at bottom.
+- Added ControlDock page/overlay container and drag grip. Default dock at bottom;
+  dragging floats the palette, bottom-edge release docks again. Collapsed handle
+  is draggable. Saves normalized bottom-right anchor/dock/hidden state to local
+  preferences; clamps to current page bounds during sidebar/keyboard/rotation.
+  Adjustment trays remain attached above the toolbar's anchored bottom edge.
+- Drag input transfers to the stable overlay surface before reparenting, so the
+  palette follows the complete gesture rather than losing touch after undocking.
+  Ink is sealed before movement/resize; page and stroke models remain unchanged.
+- Floating width is recalculated during measurement and positions align to whole
+  pixels. Native checks cover complete drag distance and every action's visible
+  bounds after portrait rotation, plus restore-handle movement and bottom docking.
+- Build/lint and 60 JVM checks passed. Full isolated native suite OK (16 tests),
+  including floating/collapse/dock/recreation/rotation with pending ink, gesture
+  history, actual recognition, gradual fading, recovery, pages and keyboard bounds.
+  Inspected floating-controls.png and fully-hidden-controls.png. Instrumentation
+  ran only on emulator-5580; physical feel remains for user feedback.
+- Installed successfully on R52NB0BKGZK and opened with notebook data retained. Windows and export/sync features unchanged.

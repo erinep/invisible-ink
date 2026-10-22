@@ -24,7 +24,7 @@ public class DeviceSmokeTest {
         // Instrumentation is for dedicated test devices only. Avoid exponential
         // fixture growth when the additive-import test is run repeatedly.
         await(() -> !app().unsaved(),30000);
-        main(() -> { app().library=new Notebook(); app().library.selected(); app().save(); });
+        main(() -> { app().getSharedPreferences("control-position",0).edit().clear().commit();app().library=new Notebook(); app().library.selected(); app().save(); });
         await(() -> !app().unsaved(),10000);
     }
     @Test public void burstSavingCommitsNewestRevisionAndPendingInk() throws Exception {
@@ -252,6 +252,53 @@ public class DeviceSmokeTest {
         await(() -> !app().unsaved(),10000);
         assertEquals(first[0].id,new NotebookStore(app().getFilesDir()).read().selected().sections.get(2).id);
     }
+    private ControlDock dock(View view){
+        if(view instanceof ControlDock)return (ControlDock)view;
+        if(view instanceof ViewGroup)for(int i=0;i<((ViewGroup)view).getChildCount();i++){ControlDock found=dock(((ViewGroup)view).getChildAt(i));if(found!=null)return found;}
+        return null;
+    }
+    private void dragControl(String label,float dx,float dy){
+        android.graphics.Rect bounds=new android.graphics.Rect();assertNotNull(node(label));node(label).getBoundsInScreen(bounds);
+        android.app.UiAutomation automation=InstrumentationRegistry.getInstrumentation().getUiAutomation();long down=SystemClock.uptimeMillis();
+        float x=bounds.centerX(),y=bounds.centerY();
+        MotionEvent event=MotionEvent.obtain(down,down,0,x,y,0);event.setSource(InputDevice.SOURCE_TOUCHSCREEN);assertTrue(automation.injectInputEvent(event,true));event.recycle();
+        try{for(int i=1;i<=12;i++){event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),2,x+dx*i/12,y+dy*i/12,0);event.setSource(InputDevice.SOURCE_TOUCHSCREEN);assertTrue(automation.injectInputEvent(event,true));event.recycle();SystemClock.sleep(20);}}
+        finally{event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),1,x+dx,y+dy,0);event.setSource(InputDevice.SOURCE_TOUCHSCREEN);automation.injectInputEvent(event,true);event.recycle();}
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(250);
+    }
+    @Test public void controlsFloatFullyHideRestoreAndDockWithoutLosingInk() throws Exception {
+        String name="Move controls"+Notebook.id();Notebook.Section[] section={null};
+        main(() -> {Notebook.Book book=new Notebook.Book();book.title=name;book.manual=true;section[0]=book.selected();section[0].text="Keep this writing";section[0].caret=section[0].text.length();
+            Notebook.Group group=new Notebook.Group();group.strokes.add(stroke(30,120,90,120));section[0].pending.add(group);app().library.books.add(book);app().library.selectedBook=book.id;app().save();});
+        try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
+            click(name);InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(500);
+            android.graphics.Rect before=new android.graphics.Rect(),after=new android.graphics.Rect();node("Move controls").getBoundsInScreen(before);
+            dragControl("Move controls",90,-260);node("Move controls").getBoundsInScreen(after);
+            assertTrue("Palette stopped following the drag",after.top<before.top-150);
+            scenario.onActivity(activity -> {View root=activity.getWindow().getDecorView();assertFalse(dock(root).isDocked());assertTrue(button(root,"Undo").isShown());});
+            Bitmap floating=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(new java.io.File(app().getExternalFilesDir("previews"),"floating-controls.png"))){assertTrue(floating.compress(Bitmap.CompressFormat.PNG,100,stream));}floating.recycle();
+            scenario.onActivity(activity -> activity.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+            await(() -> app().getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_PORTRAIT,10000);
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(400);
+            scenario.onActivity(activity -> {
+                View root=activity.getWindow().getDecorView();View palette=(View)button(root,"Move controls").getParent().getParent();android.graphics.Rect bounds=new android.graphics.Rect();
+                assertTrue(palette.getGlobalVisibleRect(bounds));assertEquals(palette.getWidth(),bounds.width());assertEquals(palette.getHeight(),bounds.height());
+                for(String action:new String[]{"Move controls","Settle ink","Undo","Redo","+ Paragraph","Timing","Pen options","Collapse controls"}){
+                    Button control=button(root,action);assertTrue(action,control.getGlobalVisibleRect(bounds));assertEquals(action,control.getWidth(),bounds.width());
+                }
+            });
+            scenario.recreate();scenario.onActivity(activity -> assertFalse(dock(activity.getWindow().getDecorView()).isDocked()));
+            click("Collapse controls");scenario.onActivity(activity -> {View root=activity.getWindow().getDecorView();assertFalse(toggle(root).isShown());assertFalse(button(root,"Settle ink").isShown());assertFalse(button(root,"Undo").isShown());});
+            dragControl("Expand controls",-60,-60);click("Expand controls");
+            int[] distance={0};scenario.onActivity(activity -> {
+                View root=activity.getWindow().getDecorView();View palette=(View)button(root,"Move controls").getParent().getParent();android.graphics.Rect surface=new android.graphics.Rect(),bar=new android.graphics.Rect();
+                dock(root).getGlobalVisibleRect(surface);assertTrue(palette.getGlobalVisibleRect(bar));assertEquals(palette.getWidth(),bar.width());assertEquals(palette.getHeight(),bar.height());distance[0]=surface.bottom-bar.bottom+10;
+            });
+            dragControl("Move controls",0,distance[0]);scenario.onActivity(activity -> {View root=activity.getWindow().getDecorView();assertTrue(dock(root).isDocked());assertTrue(button(root,"Undo").isShown());assertEquals("Keep this writing",section[0].text);assertEquals(1,section[0].pending.size());});
+            scenario.recreate();scenario.onActivity(activity -> assertTrue(dock(activity.getWindow().getDecorView()).isDocked()));
+        }
+    }
     @Test public void notebookCoversRenameTrashRestoreAndPreviewPreference() throws Exception {
         String name="Field notes";Notebook.Book[] chosen={null};
         main(() -> {
@@ -358,7 +405,7 @@ public class DeviceSmokeTest {
             preview.recycle();click("Collapse controls");
             scenario.recreate();scenario.onActivity(activity -> {
                 View root=activity.getWindow().getDecorView();assertTrue(button(root,"Expand controls").isShown());
-                assertEquals(View.GONE,button(root,"Undo").getVisibility());assertTrue(button(root,"Settle ink").isShown());
+                assertFalse(button(root,"Undo").isShown());assertFalse(button(root,"Settle ink").isShown());
             });
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();SystemClock.sleep(300);
             Bitmap collapsed=InstrumentationRegistry.getInstrumentation().getUiAutomation().takeScreenshot();

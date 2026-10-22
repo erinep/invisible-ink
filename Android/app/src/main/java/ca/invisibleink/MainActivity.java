@@ -53,7 +53,8 @@ public final class MainActivity extends Activity {
     private android.widget.Switch modeToggle;
     private TextView writeModeLabel, readModeLabel;
     private final List<View> writeControls=new ArrayList<>();
-    private LinearLayout adjustmentTray;
+    private LinearLayout adjustmentTray,controlsHost;
+    private ControlDock controlDock;
     private Button expandControls;
     private boolean controlsCollapsed;
     private final List<View> secondaryControls=new ArrayList<>();
@@ -81,6 +82,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state); app = (InkApplication)getApplication();
         getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+        controlsCollapsed=getSharedPreferences("control-position",0).getBoolean("collapsed",false);
         if (state != null) { mode = state.getString("mode", "Write"); libraryScreen = state.getBoolean("library", true); pagesVisible=state.getBoolean("pagesVisible",true);controlsCollapsed=state.getBoolean("controlsCollapsed",false); }
         if (!mode.equals("Write") && !mode.equals("Read")) mode = "Write";
         if (app.loadError != null) {
@@ -117,7 +119,7 @@ public final class MainActivity extends Activity {
         if (ink != null) { ink.finishPartial(); ink.seal(); }
         handler.removeCallbacks(autoRecognize);
         clearDropMarker(null);
-        modeToggle = null;expandControls=null;secondaryControls.clear(); settleControl=null;manualWarning=null; adjustmentTray=null; adjustment=""; writeControls.clear(); sectionTabs = null; tabScroll = null;
+        controlDock=null;controlsHost=null;modeToggle = null;expandControls=null;secondaryControls.clear(); settleControl=null;manualWarning=null; adjustmentTray=null; adjustment=""; writeControls.clear(); sectionTabs = null; tabScroll = null;
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(colors.desk); root.setPadding(dp(12), dp(8), dp(12), dp(8));
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -238,6 +240,11 @@ public final class MainActivity extends Activity {
         settings.setContentDescription("Settings and options");settings.setTooltipText("Settings and options");
         settings.setOnClickListener(v -> deskMenu());header.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(44)));
         root.addView(header,new LinearLayout.LayoutParams(-1,-2));fillSectionTabs(true);
+        controlDock=new ControlDock(this,controlsCollapsed,colors,new ControlDock.Listener(){
+            public void beforeMove(){ink.finishPartial();ink.seal();closeAdjustment();}
+            public void collapse(boolean value){setControlsCollapsed(value);}
+        });
+        root.addView(controlDock,new LinearLayout.LayoutParams(-1,0,1));root=controlDock.page;
         excerpt = label("", 16); excerpt.setPadding(dp(12), dp(8), dp(12), dp(8));
         excerpt.setLines(3); excerpt.setEllipsize(android.text.TextUtils.TruncateAt.END);
         excerpt.setBackgroundColor(colors.paper); root.addView(excerpt);
@@ -308,6 +315,9 @@ public final class MainActivity extends Activity {
         ink.timing(book.idleMillis, book.fadeMillis, book.manual);
         if (app.recognitionPaused(section)) ink.reloadPending();
         LinearLayout controls = row();
+        Button grip=tabControl("≡",() -> android.widget.Toast.makeText(this,"Drag this grip to move controls; drop at the bottom to dock",android.widget.Toast.LENGTH_SHORT).show());
+        grip.setContentDescription("Move controls");grip.setTooltipText("Drag controls · release near bottom to dock");controls.addView(grip,new LinearLayout.LayoutParams(dp(32),dp(48)));
+        controlDock.bindGrip(grip);
         LinearLayout modeControl=row(); modeControl.setPadding(dp(8),0,dp(12),0);
         writeModeLabel=label("Freehand",16);readModeLabel=label("Type",16);
         modeToggle = new android.widget.Switch(this); modeToggle.setShowText(false);
@@ -333,10 +343,11 @@ public final class MainActivity extends Activity {
         bar.setColor(colors.button);bar.setCornerRadius(dp(18));controls.setBackground(bar);
         adjustmentTray=new LinearLayout(this);adjustmentTray.setOrientation(LinearLayout.VERTICAL);
         adjustmentTray.setPadding(dp(12),dp(4),dp(12),dp(4));adjustmentTray.setBackgroundColor(colors.button);
-        adjustmentTray.setVisibility(View.GONE);root.addView(adjustmentTray,new LinearLayout.LayoutParams(-1,-2));
+        controlsHost=new LinearLayout(this);controlsHost.setOrientation(LinearLayout.VERTICAL);
+        adjustmentTray.setVisibility(View.GONE);controlsHost.addView(adjustmentTray,new LinearLayout.LayoutParams(-1,-2));
         manualWarning=label("Auto settle disabled · Tap Settle ink when ready",12);
-        manualWarning.setPadding(dp(8),dp(4),dp(8),dp(4));root.addView(manualWarning);
-        root.addView(controls,new LinearLayout.LayoutParams(-1,dp(52)));
+        manualWarning.setPadding(dp(8),dp(4),dp(8),dp(4));controlsHost.addView(manualWarning);
+        controlsHost.addView(controls,new LinearLayout.LayoutParams(-1,dp(52)));controlDock.install(controlsHost);
         status=label("",12);status.setPadding(dp(8),dp(4),dp(8),0);root.addView(status);
         applyMode(); refresh();
     }
@@ -369,12 +380,13 @@ public final class MainActivity extends Activity {
     }
     private void updateControlBar() {
         if(expandControls==null)return;
-        android.graphics.drawable.Drawable chevron=getDrawable(controlsCollapsed?R.drawable.ic_chevron_up:R.drawable.ic_chevron_down).mutate();
+        android.graphics.drawable.Drawable chevron=getDrawable(R.drawable.ic_chevron_down).mutate();
         chevron.setTint(colors.text);chevron.setBounds(0,0,dp(24),dp(24));
         expandControls.setCompoundDrawables(chevron,null,null,null);expandControls.setPadding(dp(12),dp(12),dp(12),dp(12));
-        expandControls.setContentDescription(controlsCollapsed?"Expand controls":"Collapse controls");
+        expandControls.setContentDescription("Collapse controls");
         expandControls.setTooltipText(expandControls.getContentDescription());
-        for(View control:secondaryControls)control.setVisibility(controlsCollapsed||(writeControls.contains(control)&&!mode.equals("Write"))?View.GONE:View.VISIBLE);
+        for(View control:secondaryControls)control.setVisibility(writeControls.contains(control)&&!mode.equals("Write")?View.GONE:View.VISIBLE);
+        if(controlDock!=null)controlDock.setCollapsed(controlsCollapsed);
         if(status!=null)status.setVisibility(app.saveError==null?View.GONE:View.VISIBLE);
     }
     private Button addTool(LinearLayout row,String name,String icon,Runnable action,boolean writeOnly) {
@@ -609,12 +621,14 @@ public final class MainActivity extends Activity {
     }
     private void deskMenu() {
         new AlertDialog.Builder(this).setTitle(book.title)
-                .setItems(new String[]{"Library","New page","Manage pages","Writing settings","Rename book"}, (d,i) -> {
+                .setItems(new String[]{"Library","New page","Manage pages","Writing settings","Rename book",controlsCollapsed?"Show controls":"Hide controls","Dock controls at bottom"}, (d,i) -> {
                     if (i==0) { saveNow(); showLibrary(); }
                     else if(i==1) addSection();
                     else if(i==2) manageSections();
                     else if(i==3) settings();
-                    else prompt("Book name",book.title,value -> {book.title=value;app.save();});
+                    else if(i==4)prompt("Book name",book.title,value -> {book.title=value;app.save();});
+                    else if(i==5)setControlsCollapsed(!controlsCollapsed);
+                    else {controlDock.dock();setControlsCollapsed(false);}
                 }).show();
     }
     private void addSection() {

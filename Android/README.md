@@ -121,7 +121,7 @@ The bottom bar now uses accessible icon buttons (long press for labels). The clo
 
 Type mode uses double-spaced serif text and manuscript margins, without visible timestamps. Stored writing timestamps are retained. Freehand keeps the excerpt and pen surface.
 
-Use the right-hand chevron in the controls to collapse them and close any adjustment panel. It stays in the same position when collapsed. The compact strip retains Freehand / Type and an up-chevron to restore controls. Manual settle retains its action and warning. Collapse state survives page changes and rotation; save errors remain visible.
+Use the right-hand chevron to hide the entire bar and close its adjustment panel. A small movable up-chevron restores it. Collapse state survives page changes and rotation; save errors remain visible.
 
 The notebook picker is a shelf of coloured covers with bookmarks, page counts and a current-notebook marker. Tap a cover to open it; long press for Rename/Delete. Delete moves the whole notebook into recoverable Notebook trash, including its ink and pages.
 
@@ -138,3 +138,5 @@ Recognition commits text independently of the visible raster: recognized ink fin
 Preview text updates in place at full opacity; its former dim/fade animation has been removed. Handwriting ink fading is separate.
 
 Routine save/recognition/pending-ink status is shown in Writing settings rather than below the page or notebook shelf. A save failure still raises a brief visible warning, with details and Retry saving in Settings.
+
+The chevron now hides the entire controls palette, including mode switch and Manual settle controls. A small movable up-chevron restores it. Drag the ≡ grip at the left of the expanded bar to float the palette nearer your writing; drag the restore handle when collapsed. Drop near the bottom edge to dock. Position and collapsed state are remembered, and floating controls stay within the page when its size changes. The gear menu offers Show/Hide controls and Dock controls at bottom as recovery/reset actions. In Manual mode, reopen the controls to settle ink.
