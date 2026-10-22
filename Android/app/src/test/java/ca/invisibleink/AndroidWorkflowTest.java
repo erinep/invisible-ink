@@ -241,6 +241,26 @@ public class AndroidWorkflowTest {
         view.finishPartial(); view.finishPartial();
         assertEquals(1, completed.size()); assertEquals(12001, completed.get(0).points.size());
     }
+    @Test public void recognitionFinishesTheConfiguredFadeInsteadOfRemovingPixels() {
+        for(boolean manual:new boolean[]{false,true}) {
+            FrameLayout parent=new FrameLayout(app());InkView paper=new InkView(app());parent.addView(paper);paper.layout(0,0,600,400);
+            Notebook.Section section=new Notebook.Section();boolean[] durable={true};
+            paper.bind(section,new InkView.Listener(){
+                public String begin(){return "fade-group";}
+                public void completed(String id,Notebook.Stroke stroke){Notebook.Group group=new Notebook.Group();group.id=id;group.strokes.add(stroke);section.pending.add(group);}
+                public void settled(){} public void eraser(){} public boolean canFade(){return durable[0];}
+            });
+            paper.timing(0,1000,manual);event(paper,0,MotionEvent.TOOL_TYPE_STYLUS,10,.5f,0);event(paper,1,MotionEvent.TOOL_TYPE_STYLUS,20,.5f,0);paper.seal();
+            List<?> layers=ReflectionHelpers.getField(paper,"layers");Object layer=layers.get(0);long started=ReflectionHelpers.getField(layer,"fadeStart");
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(manual?2000:100));
+            durable[0]=!manual;section.pending.clear();paper.syncPending();
+            Canvas canvas=new Canvas(Bitmap.createBitmap(600,400,Bitmap.Config.ARGB_8888));paper.draw(canvas);assertEquals(1,layers.size());
+            if(!manual)assertEquals(started,(long)ReflectionHelpers.getField(layer,"fadeStart"));
+            else {Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1500));paper.draw(canvas);assertEquals(1,layers.size());durable[0]=true;paper.syncPending();}
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400));paper.syncPending();paper.draw(canvas);assertEquals(1,layers.size());
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700));paper.draw(canvas);assertTrue(layers.isEmpty());
+        }
+    }
     @Test public void inkWaitsForDurableSaveBeforeFadingAndNewInputDoesNotRestoreIt() {
         FrameLayout parent = new FrameLayout(app()); InkView view = new InkView(app()); parent.addView(view);
         view.layout(0, 0, 1000, 600); Notebook.Section section = new Notebook.Section();

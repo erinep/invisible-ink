@@ -417,6 +417,29 @@ public class DeviceSmokeTest {
         assertEquals("Opening", disk.selected().selected().title);
         assertEquals(1, disk.selected().selected().pending.size());
     }
+    @Test public void recognizedInkFinishesItsVisualFadeInAutomaticAndManualModes() throws Exception {
+        for(boolean manual:new boolean[]{false,true}){
+            InkView[] paper={null};Notebook.Section section=new Notebook.Section();int[] initial={0},remaining={0};
+            main(() -> {
+                paper[0]=new InkView(app());android.widget.FrameLayout parent=new android.widget.FrameLayout(app());parent.addView(paper[0]);paper[0].layout(0,0,600,400);
+                paper[0].bind(section,new InkView.Listener(){
+                    public String begin(){return "native-fade";}public void completed(String id,Notebook.Stroke stroke){Notebook.Group group=new Notebook.Group();group.id=id;group.strokes.add(stroke);section.pending.add(group);}
+                    public void settled(){}public void eraser(){}
+                });
+                paper[0].timing(0,1500,manual);pen(paper[0],0,30,.8f);pen(paper[0],1,90,.8f);paper[0].seal();initial[0]=inkContrast(paper[0]);assertTrue(initial[0]>40);
+            });
+            SystemClock.sleep(manual?1700:100);
+            main(() -> {section.pending.clear();paper[0].syncPending();remaining[0]=inkContrast(paper[0]);assertTrue("Recognition removed ink abruptly",remaining[0]>initial[0]*.7f);});
+            SystemClock.sleep(500);
+            main(() -> {int middle=inkContrast(paper[0]);assertTrue("Ink must fade gradually",middle>10&&middle<initial[0]*.9f);});
+            SystemClock.sleep(1200);main(() -> assertTrue("Fade did not finish",inkContrast(paper[0])<8));
+        }
+    }
+    private int inkContrast(InkView paper){
+        Bitmap frame=Bitmap.createBitmap(600,400,Bitmap.Config.ARGB_8888);paper.draw(new android.graphics.Canvas(frame));int pixel=frame.getPixel(60,120);frame.recycle();
+        int background=new InkPalette(InkPalette.dark(app())).paper;
+        return Math.abs(android.graphics.Color.red(pixel)-android.graphics.Color.red(background))+Math.abs(android.graphics.Color.green(pixel)-android.graphics.Color.green(background))+Math.abs(android.graphics.Color.blue(pixel)-android.graphics.Color.blue(background));
+    }
     private void pen(InkView view, int action, float x, float pressure) {
         MotionEvent.PointerProperties pointer = new MotionEvent.PointerProperties(); pointer.id = 1;
         pointer.toolType = MotionEvent.TOOL_TYPE_STYLUS;

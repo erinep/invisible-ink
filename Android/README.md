@@ -132,3 +132,5 @@ Timing includes Show Freehand preview, remembered on this tablet. The preview ke
 Finger history taps are blocked while the pen hovers over the paper and for about half a second after pen contact/hover ends. Lift the pen clear, then tap fingers together briefly. Broad or closely clustered contacts, motion, rolled/slow releases and Android-cancelled touches are rejected. The toolbar Undo/Redo buttons remain immediate.
 
 Notebook covers use a compact responsive grid; the toolbar chevron is a rounded vector icon with a fixed touch target.
+
+Recognition commits text independently of the visible raster: recognized ink finishes its configured fade rather than vanishing when recognition returns. Manual Settle ink also fades after successful recognition and saving.

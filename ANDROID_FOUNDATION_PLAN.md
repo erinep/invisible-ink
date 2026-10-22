@@ -485,3 +485,19 @@ they describe version 0.2 and will need intentional updates when Mix/navigation 
   CURRENT to fit compact covers; title wrapping and long-press actions retained.
 - Build/lint and 59 JVM checks passed.
 - Focused native notebook picker/actions/preference check passed (1 test). Inspected smaller-notebook-shelf.png; full native suite not repeated for this presentation change. Installed on R52NB0BKGZK successfully with writing retained.
+
+
+### October 21 — recognition must not cut the ink fade short
+- User reported abrupt handwriting disappearance. Confirmed active notebook uses
+  4800ms fade; syncPending was recycling/removing recognized rasters immediately.
+- Recognized raster layers now retire visually through their existing fade clock.
+  Model recognition/text persistence remain independent. Manual committed ink starts
+  its fade after recognition rather than using the stale pre-recognition seal time,
+  and waits for durable saving. Mixed recovered rasters keep their pixels rather
+  than abruptly redrawing recognized groups away. History/rebind clear layers as before.
+- Build/lint and 60 JVM checks passed, including recognition during an existing fade,
+  no clock restart on refresh, Manual long recognition, and delayed saving. Focused
+  native pixel-contrast check passed (1 test) for gradual intermediate opacity and
+  completed automatic/Manual fades. Full native suite not repeated. Tests ran only
+  on emulator-5580; actual tablet fade feel remains for user verification.
+- Installed successfully on R52NB0BKGZK and opened, retaining notebook data and configured timers.

@@ -28,7 +28,7 @@ public final class InkView extends View {
         Canvas canvas;
         long fadeStart = Long.MAX_VALUE, duration;
         boolean recovered;
-        boolean awaitingSave;
+        boolean awaitingSave, retired;
         final List<String> groupIds = new ArrayList<>();
         Layer(String id) { this.id = id; }
     }
@@ -108,27 +108,20 @@ public final class InkView extends View {
     }
     public void syncPending() {
         if (section == null) return;
-        Iterator<Layer> iterator = layers.iterator();
-        while (iterator.hasNext()) {
-            Layer layer = iterator.next();
-            if (layer.awaitingSave && listener != null && listener.canFade()) {
-                layer.awaitingSave = false; layer.fadeStart = SystemClock.uptimeMillis();
-            }
-            if (layer.groupIds.isEmpty()) {
-                if (section.findGroup(layer.id) == null) { recycle(layer.bitmap); iterator.remove(); }
-            } else {
-                boolean removed = false;
-                for (String id : layer.groupIds) if (section.findGroup(id) == null) removed = true;
-                if (removed) {
-                    layer.bitmap.eraseColor(Color.TRANSPARENT);
-                    Iterator<String> ids = layer.groupIds.iterator();
-                    while (ids.hasNext()) {
-                        Notebook.Group group = section.findGroup(ids.next());
-                        if (group == null) ids.remove();
-                        else for (Notebook.Stroke stroke : group.strokes) drawStroke(layer.canvas, stroke);
-                    }
-                    if (layer.groupIds.isEmpty()) { recycle(layer.bitmap); iterator.remove(); }
+        for(Layer layer:layers) {
+            boolean pending=layer.groupIds.isEmpty()?section.findGroup(layer.id)!=null:
+                    layer.groupIds.stream().anyMatch(id -> section.findGroup(id)!=null);
+            // Recognition changes the model immediately; its raster must finish its
+            // visual fade independently. Keep mixed recovery layers intact, too.
+            if(!pending&&!layer.retired){
+                layer.retired=true;
+                if(manual||layer.fadeStart==Long.MAX_VALUE){
+                    layer.duration=fadeMillis;layer.awaitingSave=listener!=null&&!listener.canFade();
+                    layer.fadeStart=layer.awaitingSave?Long.MAX_VALUE:SystemClock.uptimeMillis();
                 }
+            }
+            if(layer.awaitingSave&&listener!=null&&listener.canFade()){
+                layer.awaitingSave=false;layer.fadeStart=SystemClock.uptimeMillis();
             }
         }
         invalidate();
@@ -257,11 +250,11 @@ public final class InkView extends View {
         Iterator<Layer> iterator = layers.iterator();
         while (iterator.hasNext()) {
             Layer layer = iterator.next();
-            float alpha = manual || layer.fadeStart == Long.MAX_VALUE || now <= layer.fadeStart ? 1
+            float alpha = (manual && !layer.retired) || layer.fadeStart == Long.MAX_VALUE || now <= layer.fadeStart ? 1
                     : layer.duration == 0 ? 0 : Math.max(0, 1 - (now - layer.fadeStart) / (float) layer.duration);
             if (alpha == 0) { recycle(layer.bitmap); iterator.remove(); continue; }
             composite.setAlpha(Math.round(alpha * 255)); canvas.drawBitmap(layer.bitmap, 0, 0, composite);
-            if (!manual && layer.fadeStart != Long.MAX_VALUE) animating = true;
+            if ((!manual || layer.retired) && layer.fadeStart != Long.MAX_VALUE) animating = true;
         }
         composite.setAlpha(255);
         if (activeBitmap != null) canvas.drawBitmap(activeBitmap, 0, 0, composite);
